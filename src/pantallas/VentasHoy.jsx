@@ -1,0 +1,56 @@
+import { useLiveQuery } from "dexie-react-hooks";
+import { db } from "../db";
+import { anularVenta } from "../ventas";
+
+export default function VentasHoy({ jornadaId }) {
+  const ventas = useLiveQuery(async () => {
+    const vs = (
+      await db.ventas.where("jornadaId").equals(jornadaId).sortBy("fecha")
+    ).reverse();
+    const nombres = Object.fromEntries(
+      (await db.productos.toArray()).map((p) => [p.id, p.nombre]),
+    );
+    for (const v of vs) {
+      const items = await db.itemsVenta.where("ventaId").equals(v.id).toArray();
+      v.detalle = items
+        .map((i) => `${i.cantidad}× ${nombres[i.productoId]}`)
+        .join(", ");
+    }
+    return vs;
+  }, [jornadaId]);
+
+  if (!ventas) return null;
+
+  const anular = async (id) => {
+    if (window.confirm("¿Anular esta venta? El stock se devolverá."))
+      await anularVenta(id);
+  };
+
+  return (
+    <div>
+      <h3>Ventas de hoy</h3>
+      <ul>
+        {ventas.map((v) => (
+          <li
+            key={v.id}
+            style={{
+              textDecoration: v.anulada ? "line-through" : "none",
+              opacity: v.anulada ? 0.5 : 1,
+            }}
+          >
+            {new Date(v.fecha).toLocaleTimeString("es-CO", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+            {" · "}
+            {v.detalle}
+            {" · "}${v.total.toLocaleString("es-CO")}
+            {" · "}
+            {v.metodoPago}{" "}
+            {!v.anulada && <button onClick={() => anular(v.id)}>Anular</button>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
