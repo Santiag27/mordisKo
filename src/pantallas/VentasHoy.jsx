@@ -1,8 +1,11 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
 import { anularVenta } from "../ventas";
+import { useProteger } from "../useProteger";
 
 export default function VentasHoy({ jornadaId }) {
+  const [proteger, anulando] = useProteger();
+
   const ventas = useLiveQuery(async () => {
     const vs = (
       await db.ventas.where("jornadaId").equals(jornadaId).sortBy("fecha")
@@ -22,8 +25,10 @@ export default function VentasHoy({ jornadaId }) {
   if (!ventas) return null;
 
   const anular = async (id) => {
-    if (window.confirm("¿Anular esta venta? El stock se devolverá."))
+    if (!window.confirm("¿Anular esta venta? El stock se devolverá.")) return;
+    await proteger(async () => {
       await anularVenta(id);
+    });
   };
 
   return (
@@ -47,7 +52,11 @@ export default function VentasHoy({ jornadaId }) {
             {" · "}${v.total.toLocaleString("es-CO")}
             {" · "}
             {v.metodoPago}{" "}
-            {!v.anulada && <button onClick={() => anular(v.id)}>Anular</button>}
+            {!v.anulada && (
+              <button onClick={() => anular(v.id)} disabled={anulando}>
+                {anulando ? "Anulando…" : "Anular"}
+              </button>
+            )}
           </li>
         ))}
       </ul>

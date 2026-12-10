@@ -2,12 +2,15 @@ import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
 import { abrirJornada, cerrarJornada, agregarStock } from "../jornada";
+import { useProteger } from "../useProteger";
 
 export default function Dia() {
   const [cantidades, setCantidades] = useState({});
   const [error, setError] = useState("");
   const [prodAgregar, setProdAgregar] = useState("");
   const [cantAgregar, setCantAgregar] = useState("");
+  const [protegerAbrir, abriendo] = useProteger();
+  const [protegerStock, agregandoStock] = useProteger();
 
   const datos = useLiveQuery(async () => {
     const jornada = await db.jornadas.where("estado").equals("abierta").first();
@@ -26,17 +29,19 @@ export default function Dia() {
     const simples = productos.filter((p) => p.esCombo === 0 && p.activo === 1);
 
     const abrir = async () => {
-      const inicial = {};
-      simples.forEach((p) => {
-        inicial[p.id] = Number(cantidades[p.id]) || 0;
+      await protegerAbrir(async () => {
+        const inicial = {};
+        simples.forEach((p) => {
+          inicial[p.id] = Number(cantidades[p.id]) || 0;
+        });
+        try {
+          await abrirJornada(inicial);
+          setCantidades({});
+          setError("");
+        } catch (e) {
+          setError(e.message);
+        }
       });
-      try {
-        await abrirJornada(inicial);
-        setCantidades({});
-        setError("");
-      } catch (e) {
-        setError(e.message);
-      }
     };
 
     return (
@@ -59,7 +64,9 @@ export default function Dia() {
           </label>
         ))}
         {error && <p style={{ color: "crimson" }}>{error}</p>}
-        <button onClick={abrir}>Abrir jornada</button>
+        <button onClick={abrir} disabled={abriendo}>
+          {abriendo ? "Abriendo…" : "Abrir jornada"}
+        </button>
       </div>
     );
   }
@@ -74,8 +81,10 @@ export default function Dia() {
     const pid = Number(prodAgregar || simplesActivos[0]?.id);
     const cant = Number(cantAgregar);
     if (!pid || !(cant > 0)) return;
-    await agregarStock(jornada.id, pid, cant);
-    setCantAgregar("");
+    await protegerStock(async () => {
+      await agregarStock(jornada.id, pid, cant);
+      setCantAgregar("");
+    });
   };
 
   const cerrar = async () => {
@@ -126,7 +135,9 @@ export default function Dia() {
         value={cantAgregar}
         onChange={(e) => setCantAgregar(e.target.value)}
       />{" "}
-      <button onClick={agregar}>Agregar</button>
+      <button onClick={agregar} disabled={agregandoStock}>
+        {agregandoStock ? "Agregando…" : "Agregar"}
+      </button>
       <div style={{ marginTop: 16 }}>
         <button onClick={cerrar}>Cerrar jornada</button>
       </div>

@@ -4,11 +4,13 @@ import {
   importarRespaldo,
   ultimoRespaldo,
 } from "../respaldo";
+import { useProteger } from "../useProteger";
 
 export default function Respaldo() {
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
   const [ultimo, setUltimo] = useState(ultimoRespaldo());
+  const [protegerImportar, importando] = useProteger();
 
   async function exportar() {
     setError("");
@@ -33,14 +35,16 @@ export default function Respaldo() {
     );
     if (!ok) return;
 
-    setMensaje("");
-    setError("");
-    try {
-      await importarRespaldo(archivo);
-      setMensaje("Respaldo importado correctamente.");
-    } catch (err) {
-      setError(err.message);
-    }
+    await protegerImportar(async () => {
+      setMensaje("");
+      setError("");
+      try {
+        await importarRespaldo(archivo);
+        setMensaje("Respaldo importado correctamente.");
+      } catch (err) {
+        setError(err.message);
+      }
+    });
   }
 
   return (
@@ -65,7 +69,13 @@ export default function Respaldo() {
         Si importas, se reemplazan los datos actuales. Si dudas, descarga un
         respaldo antes.
       </p>
-      <input type="file" accept="application/json,.json" onChange={importar} />
+      <input
+        type="file"
+        accept="application/json,.json"
+        onChange={importar}
+        disabled={importando}
+      />
+      {importando && <p>Importando respaldo…</p>}
 
       {mensaje && <p style={{ color: "seagreen" }}>{mensaje}</p>}
       {error && <p style={{ color: "crimson" }}>{error}</p>}

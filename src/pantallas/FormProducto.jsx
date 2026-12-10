@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { db } from "../db";
 import { guardarProducto } from "../productos";
+import { useProteger } from "../useProteger";
 
 export default function FormProducto({ producto, simples, onCerrar }) {
   const [nombre, setNombre] = useState(producto.nombre ?? "");
@@ -8,6 +9,7 @@ export default function FormProducto({ producto, simples, onCerrar }) {
   const [esCombo, setEsCombo] = useState(producto.esCombo === 1);
   const [componentes, setComponentes] = useState([]);
   const [error, setError] = useState("");
+  const [proteger, guardando] = useProteger();
 
   // Al editar un combo, cargar sus componentes actuales
   useEffect(() => {
@@ -46,17 +48,20 @@ export default function FormProducto({ producto, simples, onCerrar }) {
     if (esCombo && componentes.length === 0)
       return setError("El combo necesita al menos un producto");
 
-    await guardarProducto(
-      {
-        ...(producto.id && { id: producto.id }),
-        nombre: nombre.trim(),
-        precio: Number(precio),
-        activo: producto.activo ?? 1,
-        esCombo: esCombo ? 1 : 0,
-      },
-      componentes,
-    );
-    onCerrar();
+    setError("");
+    await proteger(async () => {
+      await guardarProducto(
+        {
+          ...(producto.id && { id: producto.id }),
+          nombre: nombre.trim(),
+          precio: Number(precio),
+          activo: producto.activo ?? 1,
+          esCombo: esCombo ? 1 : 0,
+        },
+        componentes,
+      );
+      onCerrar();
+    });
   }
 
   return (
@@ -112,18 +117,32 @@ export default function FormProducto({ producto, simples, onCerrar }) {
                   cambiarComponente(i, "cantidad", e.target.value)
                 }
               />
-              <button onClick={() => quitarComponente(i)}>✕</button>
+              <button
+                type="button"
+                onClick={() => quitarComponente(i)}
+                disabled={guardando}
+              >
+                ✕
+              </button>
             </div>
           ))}
-          <button onClick={agregarComponente}>
+          <button
+            type="button"
+            onClick={agregarComponente}
+            disabled={guardando}
+          >
             + Agregar producto al combo
           </button>
         </div>
       )}
 
       {error && <p style={{ color: "crimson" }}>{error}</p>}
-      <button onClick={guardar}>Guardar</button>
-      <button onClick={onCerrar}>Cancelar</button>
+      <button onClick={guardar} disabled={guardando}>
+        {guardando ? "Guardando…" : "Guardar"}
+      </button>
+      <button type="button" onClick={onCerrar} disabled={guardando}>
+        Cancelar
+      </button>
     </div>
   );
 }
