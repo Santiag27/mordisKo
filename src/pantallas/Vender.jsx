@@ -2,11 +2,13 @@ import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
 import { registrarVenta } from "../ventas";
+import { useProteger } from "../useProteger";
 import VentasHoy from "./VentasHoy";
 
 export default function Vender() {
   const [carrito, setCarrito] = useState({}); // { productoId: cantidad }
   const [error, setError] = useState("");
+  const [proteger, cobrando] = useProteger();
 
   const datos = useLiveQuery(async () => {
     const jornada = await db.jornadas.where("estado").equals("abierta").first();
@@ -75,13 +77,15 @@ export default function Vender() {
       productoId: Number(id),
       cantidad,
     }));
-    try {
-      await registrarVenta(jornada.id, lineas, metodo);
-      setCarrito({});
-      setError("");
-    } catch (e) {
-      setError(e.message);
-    }
+    await proteger(async () => {
+      try {
+        await registrarVenta(jornada.id, lineas, metodo);
+        setCarrito({});
+        setError("");
+      } catch (e) {
+        setError(e.message);
+      }
+    });
   }
 
   const pesos = (n) => `$${n.toLocaleString("es-CO")}`;
@@ -92,7 +96,7 @@ export default function Vender() {
         {productos.map((p) => (
           <button
             key={p.id}
-            disabled={disponible(p) <= 0}
+            disabled={disponible(p) <= 0 || cobrando}
             onClick={() => agregar(p.id)}
             style={{ padding: 16, fontSize: 16 }}
           >
@@ -112,17 +116,25 @@ export default function Vender() {
         {Object.entries(carrito).map(([id, cant]) => (
           <li key={id}>
             {cant} × {porId[id].nombre} — {pesos(porId[id].precio * cant)}{" "}
-            <button onClick={() => quitar(id)}>−</button>
+            <button onClick={() => quitar(id)} disabled={cobrando}>
+              −
+            </button>
           </li>
         ))}
       </ul>
       <h2>Total: {pesos(total)}</h2>
       {error && <p style={{ color: "crimson" }}>{error}</p>}
-      <button disabled={total === 0} onClick={() => cobrar("efectivo")}>
-        Efectivo
+      <button
+        disabled={total === 0 || cobrando}
+        onClick={() => cobrar("efectivo")}
+      >
+        {cobrando ? "Cobrando…" : "Efectivo"}
       </button>{" "}
-      <button disabled={total === 0} onClick={() => cobrar("transferencia")}>
-        Transferencia
+      <button
+        disabled={total === 0 || cobrando}
+        onClick={() => cobrar("transferencia")}
+      >
+        {cobrando ? "Cobrando…" : "Transferencia"}
       </button>
       <VentasHoy jornadaId={jornada.id} />
     </div>
