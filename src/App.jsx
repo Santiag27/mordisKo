@@ -3,6 +3,7 @@ import Vender from "./pantallas/Vender";
 import Productos from "./pantallas/Productos";
 import Reportes from "./pantallas/Reportes";
 import Inventario from "./pantallas/Inventario";
+import Salario from "./pantallas/Salario";
 import Respaldo from "./pantallas/Respaldo";
 
 const pantallas = {
@@ -10,6 +11,7 @@ const pantallas = {
   inventario: ["Inventario", Inventario],
   productos: ["Productos", Productos],
   reportes: ["Reportes", Reportes],
+  salario: ["Salario", Salario],
   respaldo: ["Respaldo", Respaldo],
 };
 

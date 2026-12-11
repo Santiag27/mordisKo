@@ -31,3 +31,8 @@ db.version(2)
     await tx.table("ventas").clear();
     await tx.table("itemsVenta").clear();
   });
+
+// Versión 3: historial del salario diario de los empleados
+db.version(3).stores({
+  salarios: "++id, desde",
+});

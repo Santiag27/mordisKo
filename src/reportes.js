@@ -7,6 +7,8 @@ import {
   inicioDelDia,
 } from "./fechas.js";
 
+import { listaSalarios, salarioDeDia } from "./salarios.js";
+
 export { sumarDias, lunesDe };
 
 // ---------- Consulta base ----------
@@ -18,6 +20,18 @@ async function ventasEnRango(desde, hasta) {
   return (
     await db.ventas.where("fecha").between(inicio, fin, true, false).toArray()
   ).filter((v) => !v.anulada);
+}
+
+// Salario a descontar en un rango: solo cuenta los días que tuvieron ventas
+export async function salarioEnRango(desde, hasta) {
+  const [ventas, lista] = await Promise.all([
+    ventasEnRango(desde, hasta),
+    listaSalarios(),
+  ]);
+  const dias = new Set(ventas.map((v) => aFecha(new Date(v.fecha))));
+  let total = 0;
+  for (const d of dias) total += salarioDeDia(lista, d);
+  return total;
 }
 
 // ---------- Resumen + ventas por producto ----------
@@ -81,16 +95,26 @@ export async function comparacion(tipo) {
   const claveDe = (f) =>
     tipo === "dia" ? f : tipo === "semana" ? lunesDe(f) : f.slice(0, 7);
 
+  const lista = await listaSalarios();
   const ventas = await ventasEnRango(desde, hoy);
   const grupos = new Map(
-    claves.map((c) => [c, { clave: c, total: 0, numVentas: 0 }]),
+    claves.map((c) => [
+      c,
+      { clave: c, total: 0, numVentas: 0, dias: new Set() },
+    ]),
   );
   for (const v of ventas) {
-    const g = grupos.get(claveDe(aFecha(new Date(v.fecha))));
+    const dia = aFecha(new Date(v.fecha));
+    const g = grupos.get(claveDe(dia));
     g.total += v.total;
     g.numVentas += 1;
+    g.dias.add(dia);
   }
-  return [...grupos.values()];
+  return [...grupos.values()].map(({ dias, ...g }) => {
+    let salario = 0;
+    for (const d of dias) salario += salarioDeDia(lista, d);
+    return { ...g, salario, neto: g.total - salario };
+  });
 }
 
 // ---------- Detalle de un día, venta por venta ----------

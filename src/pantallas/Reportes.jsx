@@ -7,6 +7,7 @@ import {
   reporteRango,
   comparacion,
   ventasDelDia,
+  salarioEnRango,
 } from "../reportes";
 
 const pesos = (n) => `$${n.toLocaleString("es-CO")}`;
@@ -36,7 +37,7 @@ function etiqueta(tipo, clave) {
       });
 }
 
-function Resumen({ reporte }) {
+function Resumen({ reporte, descuento }) {
   const masVendido = reporte.productos[0];
   return (
     <>
@@ -44,6 +45,14 @@ function Resumen({ reporte }) {
       <p>
         Total vendido: <strong>{pesos(reporte.total)}</strong>
       </p>
+      {descuento !== undefined && (
+        <>
+          <p>Salario empleados: −{pesos(descuento)}</p>
+          <p>
+            Queda: <strong>{pesos(reporte.total - descuento)}</strong>
+          </p>
+        </>
+      )}
       <p>Número de ventas: {reporte.numVentas}</p>
       <p>Efectivo: {pesos(reporte.porMetodo.efectivo)}</p>
       <p>Transferencia: {pesos(reporte.porMetodo.transferencia)}</p>
@@ -104,6 +113,11 @@ function ReporteDia({ fecha, setFecha, onVerPeriodos }) {
     [fecha],
   );
 
+  const descuento = useLiveQuery(
+    () => (fecha ? salarioEnRango(fecha, fecha) : 0),
+    [fecha],
+  );
+
   const titulo = fecha ? etiqueta("dia", fecha) : "Elige una fecha";
 
   return (
@@ -133,7 +147,7 @@ function ReporteDia({ fecha, setFecha, onVerPeriodos }) {
 
       <h3>{esHoy ? `Hoy · ${titulo}` : titulo}</h3>
 
-      {reporte && <Resumen reporte={reporte} />}
+      {reporte && <Resumen reporte={reporte} descuento={descuento} />}
 
       <h3>Ventas del día</h3>
       {ventas && ventas.length === 0 && <p>Sin ventas este día.</p>}
@@ -199,6 +213,10 @@ function Periodos({ onVolver }) {
       desde && hasta && desde <= hasta ? reporteRango(desde, hasta) : null,
     [desde, hasta],
   );
+  const descuento = useLiveQuery(
+    () => (desde && hasta && desde <= hasta ? salarioEnRango(desde, hasta) : 0),
+    [desde, hasta],
+  );
   const comp = useLiveQuery(() => comparacion(agrupar), [agrupar]);
 
   return (
@@ -245,7 +263,7 @@ function Periodos({ onVolver }) {
       {reporte === null && <p>Elige un rango de fechas válido.</p>}
       {reporte && (
         <>
-          <Resumen reporte={reporte} />
+          <Resumen reporte={reporte} descuento={descuento} />
           <TablaProductos reporte={reporte} />
         </>
       )}
@@ -274,6 +292,7 @@ function Periodos({ onVolver }) {
               <th>Periodo</th>
               <th>Ventas</th>
               <th>Total</th>
+              <th>Queda</th>
               <th>vs anterior</th>
             </tr>
           </thead>
@@ -285,6 +304,7 @@ function Periodos({ onVolver }) {
                   <td>{etiqueta(agrupar, g.clave)}</td>
                   <td>{g.numVentas}</td>
                   <td>{pesos(g.total)}</td>
+                  <td>{pesos(g.neto)}</td>
                   <td>
                     {dif === null
                       ? "—"

@@ -8,16 +8,19 @@ const TABLAS = [
   "ventas",
   "itemsVenta",
 ];
+// Opcionales: un respaldo viejo sin estas tablas sigue siendo válido
+const OPCIONALES = ["salarios"];
 const VERSION = 2;
 
 export async function descargarRespaldo() {
   // Una sola transacción de lectura: todas las tablas se leen del mismo instante
   const datos = await db.transaction(
     "r",
-    TABLAS.map((t) => db[t]),
+    [...TABLAS, ...OPCIONALES].map((t) => db[t]),
     async () => {
       const resultado = {};
-      for (const t of TABLAS) resultado[t] = await db[t].toArray();
+      for (const t of [...TABLAS, ...OPCIONALES])
+        resultado[t] = await db[t].toArray();
       return resultado;
     },
   );
@@ -70,9 +73,14 @@ export async function importarRespaldo(archivo) {
 
   await db.transaction(
     "rw",
-    TABLAS.map((t) => db[t]),
+    [...TABLAS, ...OPCIONALES].map((t) => db[t]),
     async () => {
       for (const t of TABLAS) {
+        await db[t].clear();
+        await db[t].bulkAdd(respaldo.datos[t]);
+      }
+      for (const t of OPCIONALES) {
+        if (!Array.isArray(respaldo.datos[t])) continue; // respaldo viejo: no se toca
         await db[t].clear();
         await db[t].bulkAdd(respaldo.datos[t]);
       }
