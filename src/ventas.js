@@ -5,16 +5,15 @@ function sumar(mapa, id, cantidad) {
 }
 
 // lineas: [{ productoId, cantidad }]   metodoPago: 'efectivo' | 'transferencia'
-export function registrarVenta(jornadaId, lineas, metodoPago) {
+export function registrarVenta(lineas, metodoPago) {
   return db.transaction(
     "rw",
     db.productos,
     db.componentesCombo,
-    db.stockJornada,
     db.ventas,
     db.itemsVenta,
     async () => {
-      const consumo = new Map(); // productoId simple -> unidades que se van a descontar
+      const consumo = new Map(); // productoId simple -> unidades a descontar
       const items = [];
       let total = 0;
 
@@ -36,24 +35,24 @@ export function registrarVenta(jornadaId, lineas, metodoPago) {
         }
       }
 
-      // 2. Validar y descontar stock
+      // 2. Validar TODO antes de descontar nada
+      const productos = new Map();
       for (const [pid, necesita] of consumo) {
-        const fila = await db.stockJornada
-          .where("[jornadaId+productoId]")
-          .equals([jornadaId, pid])
-          .first();
-        if (!fila || fila.cantidadActual < necesita) {
-          const p = await db.productos.get(pid);
-          throw new Error(`No alcanza el stock de ${p.nombre}`);
-        }
-        await db.stockJornada.update(fila.id, {
-          cantidadActual: fila.cantidadActual - necesita,
+        const p = await db.productos.get(pid);
+        if ((p?.stock ?? 0) < necesita)
+          throw new Error(`No alcanza el inventario de ${p?.nombre}`);
+        productos.set(pid, p);
+      }
+
+      // 3. Descontar del inventario
+      for (const [pid, necesita] of consumo) {
+        await db.productos.update(pid, {
+          stock: productos.get(pid).stock - necesita,
         });
       }
 
-      // 3. Guardar la venta y sus items
+      // 4. Guardar la venta y sus items
       const ventaId = await db.ventas.add({
-        jornadaId,
         fecha: Date.now(),
         total,
         metodoPago,
@@ -70,18 +69,14 @@ export function registrarVenta(jornadaId, lineas, metodoPago) {
 }
 
 export function anularVenta(ventaId) {
-  return db.transaction("rw", db.ventas, db.stockJornada, async () => {
+  return db.transaction("rw", db.ventas, db.productos, async () => {
     const venta = await db.ventas.get(ventaId);
     if (!venta || venta.anulada) return;
 
+    // Devuelve al inventario exactamente lo que se descontó al vender
     for (const { productoId, cantidad } of venta.consumo) {
-      const fila = await db.stockJornada
-        .where("[jornadaId+productoId]")
-        .equals([venta.jornadaId, productoId])
-        .first();
-      await db.stockJornada.update(fila.id, {
-        cantidadActual: fila.cantidadActual + cantidad,
-      });
+      const p = await db.productos.get(productoId);
+      if (p) await db.productos.update(productoId, { stock: (p.stock ?? 0) + cantidad });
     }
     await db.ventas.update(ventaId, { anulada: 1 });
   });

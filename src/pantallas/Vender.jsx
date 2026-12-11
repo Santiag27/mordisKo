@@ -10,26 +10,21 @@ export default function Vender() {
   const [error, setError] = useState("");
   const [proteger, cobrando] = useProteger();
 
-  const datos = useLiveQuery(async () => {
-    const jornada = await db.jornadas.where("estado").equals("abierta").first();
-    if (!jornada) return { jornada: null };
-    return {
-      jornada,
-      productos: await db.productos.where("activo").equals(1).toArray(),
-      stock: await db.stockJornada
-        .where("jornadaId")
-        .equals(jornada.id)
-        .toArray(),
-      comps: await db.componentesCombo.toArray(),
-    };
-  });
+  const datos = useLiveQuery(async () => ({
+    todos: await db.productos.toArray(),
+    comps: await db.componentesCombo.toArray(),
+  }));
 
   if (!datos) return null;
-  if (!datos.jornada)
-    return <p>No hay jornada abierta. Ábrela en la pestaña "dia".</p>;
 
-  const { jornada, productos, stock, comps } = datos;
-  const porId = Object.fromEntries(productos.map((p) => [p.id, p]));
+  const { todos, comps } = datos;
+  // Se venden solo los activos, pero el inventario de un componente de combo
+  // se lee aunque ese componente esté desactivado
+  const productos = todos.filter((p) => p.activo === 1);
+  const porId = Object.fromEntries(todos.map((p) => [p.id, p]));
+
+  if (productos.length === 0)
+    return <p>No hay productos. Créalos en la pestaña "Productos".</p>;
 
   // Cuánto stock simple consume lo que ya está en el pedido
   const usado = {};
@@ -45,9 +40,7 @@ export default function Vender() {
       usado[p.id] = (usado[p.id] ?? 0) + cant;
     }
   }
-  const restante = (id) =>
-    (stock.find((s) => s.productoId === id)?.cantidadActual ?? 0) -
-    (usado[id] ?? 0);
+  const restante = (id) => (porId[id]?.stock ?? 0) - (usado[id] ?? 0);
 
   // Cuántas unidades más se pueden agregar de este producto
   function disponible(p) {
@@ -79,7 +72,7 @@ export default function Vender() {
     }));
     await proteger(async () => {
       try {
-        await registrarVenta(jornada.id, lineas, metodo);
+        await registrarVenta(lineas, metodo);
         setCarrito({});
         setError("");
       } catch (e) {
@@ -136,7 +129,7 @@ export default function Vender() {
       >
         {cobrando ? "Cobrando…" : "Transferencia"}
       </button>
-      <VentasHoy jornadaId={jornada.id} />
+      <VentasHoy />
     </div>
   );
 }

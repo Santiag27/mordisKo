@@ -2,72 +2,25 @@ import "fake-indexeddb/auto";
 import { test, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { db } from "../src/db.js";
-import { abrirJornada, fechaHoy } from "../src/jornada.js";
-import { guardarProducto } from "../src/productos.js";
+import { fechaHoy } from "../src/fechas.js";
 import { registrarVenta } from "../src/ventas.js";
 import { descargarRespaldo, importarRespaldo } from "../src/respaldo.js";
+import { crearCatalogo, llenar, PRECIOS } from "./comun.js";
 
 const TABLAS = [
   "productos",
   "componentesCombo",
-  "jornadas",
-  "stockJornada",
+  "movimientos",
   "ventas",
   "itemsVenta",
 ];
-const PRECIOS = { empanada: 2000, papas: 3000, gaseosa: 1500, combo: 5000 };
 
-async function crearCatalogo() {
-  const empanada = await db.productos.add({
-    nombre: "Empanada",
-    precio: PRECIOS.empanada,
-    activo: 1,
-    esCombo: 0,
-  });
-  const papas = await db.productos.add({
-    nombre: "Papas",
-    precio: PRECIOS.papas,
-    activo: 1,
-    esCombo: 0,
-  });
-  const gaseosa = await db.productos.add({
-    nombre: "Gaseosa",
-    precio: PRECIOS.gaseosa,
-    activo: 1,
-    esCombo: 0,
-  });
-  await guardarProducto(
-    {
-      nombre: "Combo Empanada + Gaseosa",
-      precio: PRECIOS.combo,
-      activo: 1,
-      esCombo: 1,
-    },
-    [
-      { productoId: empanada, cantidad: 1 },
-      { productoId: gaseosa, cantidad: 1 },
-    ],
-  );
-  const combo = (
-    await db.productos.where("nombre").equals("Combo Empanada + Gaseosa").first()
-  ).id;
-  return { empanada, papas, gaseosa, combo };
-}
-
-// Deja datos cargados: catálogo, jornada abierta con stock y una venta.
+// Deja datos cargados: catálogo, inventario y una venta.
 async function sembrar() {
   const cat = await crearCatalogo();
-  const jornadaId = await abrirJornada({
-    [cat.empanada]: 50,
-    [cat.papas]: 50,
-    [cat.gaseosa]: 50,
-  });
-  await registrarVenta(
-    jornadaId,
-    [{ productoId: cat.empanada, cantidad: 1 }],
-    "efectivo",
-  );
-  return { cat, jornadaId };
+  await llenar(cat, 50);
+  await registrarVenta([{ productoId: cat.empanada, cantidad: 1 }], "efectivo");
+  return { cat };
 }
 
 async function snapshot() {
@@ -76,7 +29,7 @@ async function snapshot() {
   return datos;
 }
 const respaldoJSON = (datos) =>
-  JSON.stringify({ app: "mordisko", version: 1, exportadoEn: Date.now(), datos });
+  JSON.stringify({ app: "mordisko", version: 2, exportadoEn: Date.now(), datos });
 const archivo = (contenido) => ({ text: async () => contenido });
 const ordenar = (arr) => [...arr].sort((a, b) => a.id - b.id);
 
@@ -94,7 +47,7 @@ after(async () => {
   await db.delete();
 });
 
-test("1-2. Descargar respaldo: nombre correcto, 6 tablas y 'último respaldo'", async () => {
+test("1-2. Descargar respaldo: nombre correcto, 5 tablas y 'último respaldo'", async () => {
   await sembrar();
 
   // --- Stubs de APIs de navegador que usa descargarRespaldo ---
@@ -144,10 +97,11 @@ test("1-2. Descargar respaldo: nombre correcto, 6 tablas y 'último respaldo'", 
     /^mordisko-respaldo-\d{4}-\d{2}-\d{2}\.json$/,
   );
 
-  // Contenido: 6 tablas
+  // Contenido: 5 tablas
   const parsed = JSON.parse(await blobCapturado.text());
   assert.equal(parsed.app, "mordisko");
-  assert.equal(parsed.version, 1);
+  assert.equal(parsed.version, 2);
+  assert.ok(parsed.datos.movimientos.length >= 3);
   for (const t of TABLAS) {
     assert.ok(Array.isArray(parsed.datos[t]), `falta la tabla ${t}`);
   }
@@ -166,9 +120,7 @@ test("3. Importar reemplaza los cambios y deja lo que había al exportar", async
   const archivoValido = respaldoJSON(antes);
 
   // Cambios después del "exportar": venta nueva, producto borrado y precio editado.
-  const { jornadaId } = { jornadaId: antes.jornadas[0].id };
   await registrarVenta(
-    jornadaId,
     [{ productoId: cat.papas, cantidad: 1 }],
     "transferencia",
   );
@@ -242,6 +194,15 @@ test("5. Archivos malos: error claro y datos intactos", async () => {
     /versión más nueva/,
   );
 
+  // (e) respaldo viejo de la versión con jornadas
+  await assert.rejects(
+    () =>
+      importarRespaldo(
+        archivo(JSON.stringify({ app: "mordisko", version: 1, datos: antes })),
+      ),
+    /versión con jornadas/,
+  );
+
   // En todos los casos, los datos actuales quedaron intactos.
   const despues = await snapshot();
   assertMismosDatos(despues, antes);
@@ -258,9 +219,7 @@ test("6. Tras importar, una venta nueva se guarda y los id siguen numerándose",
   await importarRespaldo(archivo(respaldoJSON(antes)));
 
   // Nueva venta después de importar: no debe chocar con ningún id.
-  const jornadaId = antes.jornadas[0].id;
   const ventaId = await registrarVenta(
-    jornadaId,
     [{ productoId: cat.empanada, cantidad: 1 }],
     "efectivo",
   );

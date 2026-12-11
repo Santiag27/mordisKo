@@ -2,309 +2,148 @@ import "fake-indexeddb/auto";
 import { test, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { db } from "../src/db.js";
-import {
-  abrirJornada,
-  cerrarJornada,
-  agregarStock,
-  fechaHoy,
-} from "../src/jornada.js";
-import { guardarProducto } from "../src/productos.js";
+import { agregarInventario, corregirInventario } from "../src/inventario.js";
+import { guardarProducto, eliminarProducto } from "../src/productos.js";
 import { registrarVenta, anularVenta } from "../src/ventas.js";
-
-const PRECIOS = { empanada: 2000, papas: 3000, gaseosa: 1500, combo: 5000 };
-
-// Crea un catálogo base y devuelve los ids.
-async function crearCatalogo() {
-  const empanada = await db.productos.add({
-    nombre: "Empanada",
-    precio: PRECIOS.empanada,
-    activo: 1,
-    esCombo: 0,
-  });
-  const papas = await db.productos.add({
-    nombre: "Papas",
-    precio: PRECIOS.papas,
-    activo: 1,
-    esCombo: 0,
-  });
-  const gaseosa = await db.productos.add({
-    nombre: "Gaseosa",
-    precio: PRECIOS.gaseosa,
-    activo: 1,
-    esCombo: 0,
-  });
-
-  // Combo = 1 Empanada + 1 Gaseosa
-  await guardarProducto(
-    {
-      nombre: "Combo Empanada + Gaseosa",
-      precio: PRECIOS.combo,
-      activo: 1,
-      esCombo: 1,
-    },
-    [
-      { productoId: empanada, cantidad: 1 },
-      { productoId: gaseosa, cantidad: 1 },
-    ],
-  );
-  const combo = (
-    await db.productos
-      .where("nombre")
-      .equals("Combo Empanada + Gaseosa")
-      .first()
-  ).id;
-
-  return { empanada, papas, gaseosa, combo };
-}
-
-async function stockDe(jornadaId, productoId) {
-  return db.stockJornada
-    .where("[jornadaId+productoId]")
-    .equals([jornadaId, productoId])
-    .first();
-}
+import { crearCatalogo, llenar, stockDe, PRECIOS } from "./comun.js";
 
 beforeEach(async () => {
   await Promise.all(db.tables.map((t) => t.clear()));
 });
-
 after(async () => {
   await db.delete();
 });
 
-test("1. Sin jornada abierta, no hay jornada para vender", async () => {
-  const abierta = await db.jornadas.where("estado").equals("abierta").first();
-  assert.equal(abierta, undefined);
-});
-
-test("2. Abrir jornada con 10/10/10 crea el stock inicial de los simples", async () => {
-  const { empanada, papas, gaseosa, combo } = await crearCatalogo();
-  const jornadaId = await abrirJornada({
-    [empanada]: 10,
-    [papas]: 10,
-    [gaseosa]: 10,
-  });
-
-  const jornada = await db.jornadas.get(jornadaId);
-  assert.equal(jornada.estado, "abierta");
-  assert.equal(jornada.fecha, fechaHoy());
-
-  assert.equal((await stockDe(jornadaId, empanada)).cantidadActual, 10);
-  assert.equal((await stockDe(jornadaId, papas)).cantidadActual, 10);
-  assert.equal((await stockDe(jornadaId, gaseosa)).cantidadActual, 10);
-  // El combo no tiene fila de stock propia (consume sus componentes).
-  assert.equal(await stockDe(jornadaId, combo), undefined);
-});
-
-test("3. Vender 1 empanada en efectivo: Vendido 1 y Quedan 9", async () => {
-  const { empanada, papas, gaseosa } = await crearCatalogo();
-  const jornadaId = await abrirJornada({
-    [empanada]: 10,
-    [papas]: 10,
-    [gaseosa]: 10,
-  });
-
-  await registrarVenta(
-    jornadaId,
-    [{ productoId: empanada, cantidad: 1 }],
-    "efectivo",
+test("1. Un producto nuevo empieza con inventario 0 y no se puede vender", async () => {
+  const { empanada } = await crearCatalogo();
+  assert.equal(await stockDe(empanada), 0);
+  await assert.rejects(
+    () => registrarVenta([{ productoId: empanada, cantidad: 1 }], "efectivo"),
+    /No alcanza el inventario de Empanada/,
   );
-
-  const fila = await stockDe(jornadaId, empanada);
-  const vendido = fila.cantidadInicial - fila.cantidadActual;
-  assert.equal(vendido, 1);
-  assert.equal(fila.cantidadActual, 9);
-
-  const venta = await db.ventas.where("jornadaId").equals(jornadaId).first();
-  assert.equal(venta.metodoPago, "efectivo");
-  assert.equal(venta.total, PRECIOS.empanada);
-  assert.equal(venta.anulada, 0);
 });
 
-test("4. Vender un combo baja a la vez la empanada y la gaseosa", async () => {
-  const { empanada, papas, gaseosa, combo } = await crearCatalogo();
-  const jornadaId = await abrirJornada({
-    [empanada]: 10,
-    [papas]: 10,
-    [gaseosa]: 10,
-  });
+test("2. Agregar inventario varias veces va sumando y deja movimientos", async () => {
+  const { empanada, combo } = await crearCatalogo();
+  await agregarInventario(empanada, 10);
+  await agregarInventario(empanada, 5);
+  assert.equal(await stockDe(empanada), 15);
 
-  await registrarVenta(
-    jornadaId,
-    [{ productoId: combo, cantidad: 1 }],
-    "efectivo",
-  );
+  const movs = await db.movimientos.where("productoId").equals(empanada).toArray();
+  assert.deepEqual(movs.map((m) => [m.tipo, m.cantidad]), [["entrada", 10], ["entrada", 5]]);
 
-  assert.equal((await stockDe(jornadaId, empanada)).cantidadActual, 9);
-  assert.equal((await stockDe(jornadaId, gaseosa)).cantidadActual, 9);
-  assert.equal((await stockDe(jornadaId, papas)).cantidadActual, 10);
+  await assert.rejects(() => agregarInventario(empanada, 0), /entero mayor a 0/);
+  await assert.rejects(() => agregarInventario(combo, 3), /combos no llevan/);
 });
 
-test("5. Pedido con varios productos y combo: total y stock correctos", async () => {
-  const { empanada, papas, gaseosa, combo } = await crearCatalogo();
-  const jornadaId = await abrirJornada({
-    [empanada]: 10,
-    [papas]: 10,
-    [gaseosa]: 10,
-  });
+test("3. Vender 1 empanada baja el inventario a 9", async () => {
+  const cat = await crearCatalogo();
+  await llenar(cat, 10);
+  const id = await registrarVenta([{ productoId: cat.empanada, cantidad: 1 }], "efectivo");
+  assert.equal(await stockDe(cat.empanada), 9);
+  const v = await db.ventas.get(id);
+  assert.equal(v.total, PRECIOS.empanada);
+  assert.equal(v.metodoPago, "efectivo");
+  assert.equal(v.anulada, 0);
+});
 
-  const ventaId = await registrarVenta(
-    jornadaId,
+test("4. Pedido con varios productos y combo: total e inventario correctos", async () => {
+  const cat = await crearCatalogo();
+  await llenar(cat, 10);
+  const id = await registrarVenta(
     [
-      { productoId: empanada, cantidad: 2 },
-      { productoId: papas, cantidad: 1 },
-      { productoId: combo, cantidad: 1 },
+      { productoId: cat.empanada, cantidad: 2 },
+      { productoId: cat.papas, cantidad: 1 },
+      { productoId: cat.combo, cantidad: 1 },
     ],
     "transferencia",
   );
-
-  // 2*2000 + 3000 + 5000 = 12000
-  const venta = await db.ventas.get(ventaId);
-  assert.equal(venta.total, 12000);
-  assert.equal(venta.metodoPago, "transferencia");
-
-  // La empanada consume 2 sueltas + 1 del combo = 3 -> quedan 7
-  assert.equal((await stockDe(jornadaId, empanada)).cantidadActual, 7);
-  assert.equal((await stockDe(jornadaId, papas)).cantidadActual, 9);
-  assert.equal((await stockDe(jornadaId, gaseosa)).cantidadActual, 9);
+  assert.equal((await db.ventas.get(id)).total, 12000);
+  assert.equal(await stockDe(cat.empanada), 7); // 2 sueltas + 1 del combo
+  assert.equal(await stockDe(cat.papas), 9);
+  assert.equal(await stockDe(cat.gaseosa), 9);
 });
 
-test("6. Agotar un producto: queda en 0 y no se puede volver a vender", async () => {
-  const { empanada } = await crearCatalogo();
-  const jornadaId = await abrirJornada({ [empanada]: 2 });
+test("5. Al llegar a 0 se bloquea la venta y no se descuenta nada a medias", async () => {
+  const cat = await crearCatalogo();
+  await agregarInventario(cat.empanada, 2);
+  await agregarInventario(cat.gaseosa, 5);
+  await registrarVenta([{ productoId: cat.empanada, cantidad: 2 }], "efectivo");
+  assert.equal(await stockDe(cat.empanada), 0);
 
-  await registrarVenta(
-    jornadaId,
-    [{ productoId: empanada, cantidad: 2 }],
-    "efectivo",
-  );
-  assert.equal((await stockDe(jornadaId, empanada)).cantidadActual, 0);
-
-  // Vender 1 más debe fallar (en la UI el botón queda deshabilitado).
+  // El combo necesita una empanada que ya no hay: falla y la gaseosa NO se toca
   await assert.rejects(
-    () =>
-      registrarVenta(
-        jornadaId,
-        [{ productoId: empanada, cantidad: 1 }],
-        "efectivo",
-      ),
-    /No alcanza el stock de Empanada/,
+    () => registrarVenta([{ productoId: cat.combo, cantidad: 1 }], "efectivo"),
+    /No alcanza el inventario de Empanada/,
   );
+  assert.equal(await stockDe(cat.gaseosa), 5);
 });
 
-test("7. Anular una venta marca tachada y devuelve el stock", async () => {
-  const { empanada, papas, gaseosa } = await crearCatalogo();
-  const jornadaId = await abrirJornada({
-    [empanada]: 10,
-    [papas]: 10,
-    [gaseosa]: 10,
-  });
+test("6. Anular una venta devuelve las unidades al inventario", async () => {
+  const cat = await crearCatalogo();
+  await llenar(cat, 10);
+  const id = await registrarVenta([{ productoId: cat.empanada, cantidad: 1 }], "efectivo");
+  await anularVenta(id);
+  assert.equal(await stockDe(cat.empanada), 10);
+  assert.equal((await db.ventas.get(id)).anulada, 1);
 
-  const ventaId = await registrarVenta(
-    jornadaId,
-    [{ productoId: empanada, cantidad: 1 }],
-    "efectivo",
-  );
-  assert.equal((await stockDe(jornadaId, empanada)).cantidadActual, 9);
-
-  await anularVenta(ventaId);
-
-  assert.equal((await stockDe(jornadaId, empanada)).cantidadActual, 10);
-  assert.equal((await db.ventas.get(ventaId)).anulada, 1);
+  await anularVenta(id); // anular dos veces no duplica la devolución
+  assert.equal(await stockDe(cat.empanada), 10);
 });
 
-test("8. Anular venta de combo tras editarlo devuelve lo descontado originalmente", async () => {
-  const { empanada, papas, gaseosa, combo } = await crearCatalogo();
-  const jornadaId = await abrirJornada({
-    [empanada]: 10,
-    [papas]: 10,
-    [gaseosa]: 10,
-  });
+test("7. Anular combo tras editarlo devuelve lo descontado originalmente", async () => {
+  const cat = await crearCatalogo();
+  await llenar(cat, 10);
+  const id = await registrarVenta([{ productoId: cat.combo, cantidad: 1 }], "efectivo");
 
-  // Se vende el combo original: Empanada + Gaseosa.
-  const ventaId = await registrarVenta(
-    jornadaId,
-    [{ productoId: combo, cantidad: 1 }],
-    "efectivo",
-  );
-  assert.equal((await stockDe(jornadaId, empanada)).cantidadActual, 9);
-  assert.equal((await stockDe(jornadaId, gaseosa)).cantidadActual, 9);
-
-  // Ahora se edita el combo en Productos: 2 Empanadas + 1 Papas.
   await guardarProducto(
-    {
-      id: combo,
-      nombre: "Combo Empanada + Gaseosa",
-      precio: PRECIOS.combo,
-      activo: 1,
-      esCombo: 1,
-    },
+    { id: cat.combo, nombre: "Combo Empanada + Gaseosa", precio: PRECIOS.combo, activo: 1, esCombo: 1 },
     [
-      { productoId: empanada, cantidad: 2 },
-      { productoId: papas, cantidad: 1 },
+      { productoId: cat.empanada, cantidad: 2 },
+      { productoId: cat.papas, cantidad: 1 },
     ],
   );
+  await anularVenta(id);
 
-  // Al anular debe devolver lo original (1 emp + 1 gaseosa), no lo nuevo.
-  await anularVenta(ventaId);
-
-  assert.equal((await stockDe(jornadaId, empanada)).cantidadActual, 10);
-  assert.equal((await stockDe(jornadaId, gaseosa)).cantidadActual, 10);
-  assert.equal((await stockDe(jornadaId, papas)).cantidadActual, 10);
+  assert.equal(await stockDe(cat.empanada), 10);
+  assert.equal(await stockDe(cat.gaseosa), 10);
+  assert.equal(await stockDe(cat.papas), 10);
 });
 
-test("9. Al recargar se conservan ventas y stock (el pedido en memoria no)", async () => {
-  const { empanada, papas, gaseosa } = await crearCatalogo();
-  const jornadaId = await abrirJornada({
-    [empanada]: 10,
-    [papas]: 10,
-    [gaseosa]: 10,
-  });
-  await registrarVenta(
-    jornadaId,
-    [{ productoId: empanada, cantidad: 1 }],
-    "efectivo",
-  );
+test("8. Editar un producto no cambia su inventario", async () => {
+  const cat = await crearCatalogo();
+  await agregarInventario(cat.empanada, 8);
+  // Simula el formulario enviando un stock viejo: debe ignorarse
+  await guardarProducto({ id: cat.empanada, nombre: "Empanada", precio: 2500, activo: 1, esCombo: 0, stock: 0 });
+  assert.equal(await stockDe(cat.empanada), 8);
+  assert.equal((await db.productos.get(cat.empanada)).precio, 2500);
+});
 
-  // Simular recarga: cerrar y reabrir la conexión.
+test("9. Corregir pone la cantidad exacta y registra la diferencia", async () => {
+  const cat = await crearCatalogo();
+  await agregarInventario(cat.papas, 10);
+  await corregirInventario(cat.papas, 7);
+  assert.equal(await stockDe(cat.papas), 7);
+  const ultimo = await db.movimientos.orderBy("id").last();
+  assert.equal(ultimo.tipo, "correccion");
+  assert.equal(ultimo.cantidad, -3);
+  await assert.rejects(() => corregirInventario(cat.papas, -1), /0 o más/);
+});
+
+test("10. Al recargar se conservan ventas e inventario", async () => {
+  const cat = await crearCatalogo();
+  await llenar(cat, 10);
+  await registrarVenta([{ productoId: cat.empanada, cantidad: 1 }], "efectivo");
   db.close();
   await db.open();
-
-  assert.equal((await stockDe(jornadaId, empanada)).cantidadActual, 9);
-  assert.equal(
-    (await db.ventas.where("jornadaId").equals(jornadaId).count()),
-    1,
-  );
+  assert.equal(await stockDe(cat.empanada), 9);
+  assert.equal(await db.ventas.count(), 1);
 });
 
-test("10. Cerrar la jornada: ya no queda jornada abierta y se puede abrir otra", async () => {
-  const { empanada, papas, gaseosa } = await crearCatalogo();
-  const jornadaId = await abrirJornada({
-    [empanada]: 10,
-    [papas]: 10,
-    [gaseosa]: 10,
-  });
-
-  await cerrarJornada(jornadaId);
-
-  assert.equal(
-    await db.jornadas.where("estado").equals("abierta").first(),
-    undefined,
-  );
-  assert.equal((await db.jornadas.get(jornadaId)).estado, "cerrada");
-
-  // Se puede abrir una nueva jornada.
-  const nueva = await abrirJornada({ [empanada]: 5 });
-  assert.equal((await db.jornadas.get(nueva)).estado, "abierta");
-});
-
-test("Extra. Agregar stock con la jornada abierta suma inicial y actual", async () => {
-  const { empanada } = await crearCatalogo();
-  const jornadaId = await abrirJornada({ [empanada]: 10 });
-
-  await agregarStock(jornadaId, empanada, 5);
-
-  const fila = await stockDe(jornadaId, empanada);
-  assert.equal(fila.cantidadInicial, 15);
-  assert.equal(fila.cantidadActual, 15);
+test("11. Eliminar un producto sin ventas borra también sus movimientos", async () => {
+  const cat = await crearCatalogo();
+  await agregarInventario(cat.papas, 4);
+  const r = await eliminarProducto(cat.papas);
+  assert.equal(r.ok, true);
+  assert.equal(await db.movimientos.where("productoId").equals(cat.papas).count(), 0);
 });

@@ -1,12 +1,15 @@
 import { db } from "./db.js";
 
 export async function guardarProducto(datos, componentes = []) {
+  // El inventario solo se cambia desde la sección Inventario, nunca desde aquí
+  const resto = { ...datos };
+  delete resto.stock;
   await db.transaction("rw", db.productos, db.componentesCombo, async () => {
-    let id = datos.id;
+    let id = resto.id;
     if (id) {
-      await db.productos.update(id, datos);
+      await db.productos.update(id, resto);
     } else {
-      id = await db.productos.add(datos);
+      id = await db.productos.add({ ...resto, stock: 0 });
     }
     // Se reemplazan los componentes completos: más simple que compararlos uno a uno
     await db.componentesCombo.where("comboId").equals(id).delete();
@@ -31,7 +34,7 @@ export function eliminarProducto(id) {
     "rw",
     db.productos,
     db.componentesCombo,
-    db.stockJornada,
+    db.movimientos,
     db.itemsVenta,
     db.ventas,
     async () => {
@@ -67,7 +70,7 @@ export function eliminarProducto(id) {
         return { ok: false, motivo: "ventas" };
 
       // 3. Sin historial: se borra todo lo que dependía de él
-      await db.stockJornada.where("productoId").equals(id).delete();
+      await db.movimientos.where("productoId").equals(id).delete();
       await db.componentesCombo.where("comboId").equals(id).delete();
       await db.productos.delete(id);
       return { ok: true };

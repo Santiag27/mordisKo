@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { fechaHoy } from "../jornada";
+import { fechaHoy } from "../fechas";
 import { lunesDe, reporteRango, comparacion } from "../reportes";
 
 const pesos = (n) => `$${n.toLocaleString("es-CO")}`;

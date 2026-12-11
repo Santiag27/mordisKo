@@ -1,15 +1,14 @@
 import { db } from "./db.js";
-import { fechaHoy } from "./jornada.js";
+import { fechaHoy } from "./fechas.js";
 
 const TABLAS = [
   "productos",
   "componentesCombo",
-  "jornadas",
-  "stockJornada",
+  "movimientos",
   "ventas",
   "itemsVenta",
 ];
-const VERSION = 1;
+const VERSION = 2;
 
 export async function descargarRespaldo() {
   // Una sola transacción de lectura: todas las tablas se leen del mismo instante
@@ -58,6 +57,11 @@ export async function importarRespaldo(archivo) {
   }
   if (respaldo.version > VERSION) {
     throw new Error("El respaldo es de una versión más nueva de la app");
+  }
+  if (respaldo.version < VERSION) {
+    throw new Error(
+      "Este respaldo es de la versión con jornadas y ya no es compatible",
+    );
   }
   for (const t of TABLAS) {
     if (!Array.isArray(respaldo.datos[t]))

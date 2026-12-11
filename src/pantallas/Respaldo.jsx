@@ -31,7 +31,7 @@ export default function Respaldo() {
     if (!archivo) return;
 
     const ok = window.confirm(
-      "Importar REEMPLAZA todos los datos actuales (productos, ventas y jornadas) por los del archivo. ¿Continuar?",
+      "Importar REEMPLAZA todos los datos actuales (productos, ventas e inventario) por los del archivo. ¿Continuar?",
     );
     if (!ok) return;
 

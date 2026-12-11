@@ -2,6 +2,7 @@ import Dexie from "dexie";
 
 export const db = new Dexie("mordisko");
 
+// Versión 1: funcionaba con jornadas (abrir/cerrar día)
 db.version(1).stores({
   productos: "++id, nombre, activo",
   componentesCombo: "++id, comboId, productoId",
@@ -10,3 +11,23 @@ db.version(1).stores({
   ventas: "++id, jornadaId, fecha, metodoPago, anulada",
   itemsVenta: "++id, ventaId, productoId",
 });
+
+// Versión 2: inventario continuo. Cada producto simple guarda su "stock"
+// y la tabla "movimientos" registra cada entrada o corrección.
+db.version(2)
+  .stores({
+    productos: "++id, nombre, activo",
+    componentesCombo: "++id, comboId, productoId",
+    jornadas: null,
+    stockJornada: null,
+    movimientos: "++id, productoId, fecha",
+    ventas: "++id, fecha, metodoPago, anulada",
+    itemsVenta: "++id, ventaId, productoId",
+  })
+  .upgrade(async (tx) => {
+    // Los datos de la versión 1 eran de prueba: se empieza limpio
+    await tx.table("productos").clear();
+    await tx.table("componentesCombo").clear();
+    await tx.table("ventas").clear();
+    await tx.table("itemsVenta").clear();
+  });

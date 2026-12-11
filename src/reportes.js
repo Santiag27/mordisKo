@@ -1,50 +1,28 @@
 import { db } from "./db.js";
-import { fechaHoy } from "./jornada.js";
+import {
+  aFecha,
+  fechaHoy,
+  sumarDias,
+  lunesDe,
+  inicioDelDia,
+} from "./fechas.js";
 
-// ---------- Utilidades de fechas (YYYY-MM-DD, hora local) ----------
-function aFecha(d) {
-  const mes = String(d.getMonth() + 1).padStart(2, "0");
-  const dia = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${mes}-${dia}`;
-}
-
-function aDate(f) {
-  const [y, m, d] = f.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-
-export function sumarDias(f, n) {
-  const d = aDate(f);
-  d.setDate(d.getDate() + n);
-  return aFecha(d);
-}
-
-// Lunes de la semana a la que pertenece la fecha
-export function lunesDe(f) {
-  const d = aDate(f);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return aFecha(d);
-}
+export { sumarDias, lunesDe };
 
 // ---------- Consulta base ----------
+// Ventas no anuladas desde las 00:00 de "desde" hasta las 23:59:59 de "hasta"
 async function ventasEnRango(desde, hasta) {
-  const jornadas = await db.jornadas
-    .where("fecha")
-    .between(desde, hasta, true, true)
-    .toArray();
-  const fechaDeJornada = new Map(jornadas.map((j) => [j.id, j.fecha]));
-  const ventas = (
-    await db.ventas
-      .where("jornadaId")
-      .anyOf([...fechaDeJornada.keys()])
-      .toArray()
+  const inicio = inicioDelDia(desde);
+  const fin = inicioDelDia(sumarDias(hasta, 1));
+  if (inicio >= fin) return [];
+  return (
+    await db.ventas.where("fecha").between(inicio, fin, true, false).toArray()
   ).filter((v) => !v.anulada);
-  return { ventas, fechaDeJornada };
 }
 
 // ---------- Resumen + ventas por producto ----------
 export async function reporteRango(desde, hasta) {
-  const { ventas } = await ventasEnRango(desde, hasta);
+  const ventas = await ventasEnRango(desde, hasta);
 
   const total = ventas.reduce((s, v) => s + v.total, 0);
   const porMetodo = { efectivo: 0, transferencia: 0 };
@@ -103,12 +81,12 @@ export async function comparacion(tipo) {
   const claveDe = (f) =>
     tipo === "dia" ? f : tipo === "semana" ? lunesDe(f) : f.slice(0, 7);
 
-  const { ventas, fechaDeJornada } = await ventasEnRango(desde, hoy);
+  const ventas = await ventasEnRango(desde, hoy);
   const grupos = new Map(
     claves.map((c) => [c, { clave: c, total: 0, numVentas: 0 }]),
   );
   for (const v of ventas) {
-    const g = grupos.get(claveDe(fechaDeJornada.get(v.jornadaId)));
+    const g = grupos.get(claveDe(aFecha(new Date(v.fecha))));
     g.total += v.total;
     g.numVentas += 1;
   }

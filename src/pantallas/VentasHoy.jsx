@@ -2,13 +2,16 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
 import { anularVenta } from "../ventas";
 import { useProteger } from "../useProteger";
+import { fechaHoy, inicioDelDia } from "../fechas";
 
-export default function VentasHoy({ jornadaId }) {
+// Ventas desde la medianoche de hoy
+export default function VentasHoy() {
+  const hoy = fechaHoy();
   const [proteger, anulando] = useProteger();
 
   const ventas = useLiveQuery(async () => {
     const vs = (
-      await db.ventas.where("jornadaId").equals(jornadaId).sortBy("fecha")
+      await db.ventas.where("fecha").aboveOrEqual(inicioDelDia(hoy)).sortBy("fecha")
     ).reverse();
     const nombres = Object.fromEntries(
       (await db.productos.toArray()).map((p) => [p.id, p.nombre]),
@@ -20,12 +23,12 @@ export default function VentasHoy({ jornadaId }) {
         .join(", ");
     }
     return vs;
-  }, [jornadaId]);
+  }, [hoy]);
 
   if (!ventas) return null;
 
   const anular = async (id) => {
-    if (!window.confirm("¿Anular esta venta? El stock se devolverá.")) return;
+    if (!window.confirm("¿Anular esta venta? Las unidades vuelven al inventario.")) return;
     await proteger(async () => {
       await anularVenta(id);
     });
