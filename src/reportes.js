@@ -92,3 +92,39 @@ export async function comparacion(tipo) {
   }
   return [...grupos.values()];
 }
+
+// ---------- Detalle de un día, venta por venta ----------
+// Devuelve las ventas del día en orden cronológico. Cada una trae la hora,
+// sus productos y el total acumulado del día hasta esa venta.
+export async function ventasDelDia(fecha) {
+  const ventas = (await ventasEnRango(fecha, fecha)).sort(
+    (a, b) => a.fecha - b.fecha,
+  );
+  const items = await db.itemsVenta
+    .where("ventaId")
+    .anyOf(ventas.map((v) => v.id))
+    .toArray();
+  const nombres = Object.fromEntries(
+    (await db.productos.toArray()).map((p) => [p.id, p.nombre]),
+  );
+
+  let acumulado = 0;
+  return ventas.map((v) => {
+    acumulado += v.total;
+    return {
+      id: v.id,
+      fecha: v.fecha,
+      total: v.total,
+      metodoPago: v.metodoPago,
+      acumulado,
+      items: items
+        .filter((i) => i.ventaId === v.id)
+        .map((i) => ({
+          productoId: i.productoId,
+          nombre: nombres[i.productoId] ?? "Producto eliminado",
+          cantidad: i.cantidad,
+          subtotal: i.cantidad * i.precioUnitario,
+        })),
+    };
+  });
+}

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { db } from "../src/db.js";
 import { fechaHoy, sumarDias, inicioDelDia } from "../src/fechas.js";
 import { registrarVenta, anularVenta } from "../src/ventas.js";
-import { reporteRango, comparacion } from "../src/reportes.js";
+import { reporteRango, comparacion, ventasDelDia } from "../src/reportes.js";
 import { crearCatalogo, llenar, PRECIOS } from "./comun.js";
 
 // 6 ventas. Efectivo: 2000+5000+8000+1500 = 16500 · Transferencia: 6000+3500 = 9500 · Total 26000
@@ -52,7 +52,10 @@ test("1-2. Reporte de hoy: total, número de ventas y efectivo + transferencia",
   assert.equal(rep.total, 26000);
   assert.equal(rep.porMetodo.efectivo, 16500);
   assert.equal(rep.porMetodo.transferencia, 9500);
-  assert.equal(rep.productos.reduce((s, p) => s + p.total, 0), rep.total);
+  assert.equal(
+    rep.productos.reduce((s, p) => s + p.total, 0),
+    rep.total,
+  );
 });
 
 test("3. El combo sale en su propia fila, separado de la empanada", async () => {
@@ -96,8 +99,14 @@ test("6. El día cambia a medianoche: 23:59 cuenta para ayer y 00:00 para hoy", 
   const hoy = fechaHoy();
   const ayer = sumarDias(hoy, -1);
 
-  const a = await registrarVenta([{ productoId: cat.empanada, cantidad: 1 }], "efectivo");
-  const b = await registrarVenta([{ productoId: cat.papas, cantidad: 1 }], "efectivo");
+  const a = await registrarVenta(
+    [{ productoId: cat.empanada, cantidad: 1 }],
+    "efectivo",
+  );
+  const b = await registrarVenta(
+    [{ productoId: cat.papas, cantidad: 1 }],
+    "efectivo",
+  );
   await moverA(a, inicioDelDia(hoy) - 60_000); // ayer 23:59
   await moverA(b, inicioDelDia(hoy)); // hoy 00:00
 
@@ -113,15 +122,29 @@ test("7. Comparar por días, semanas y meses cuadra con las ventas", async () =>
   const d1 = sumarDias(hoy, -1);
   const medioDia = (f) => inicioDelDia(f) + 12 * 3600_000;
 
-  const v1 = await registrarVenta([{ productoId: cat.empanada, cantidad: 1 }], "efectivo");
-  const v2 = await registrarVenta([{ productoId: cat.combo, cantidad: 1 }], "transferencia");
-  const v3 = await registrarVenta([{ productoId: cat.papas, cantidad: 2 }], "efectivo");
-  await registrarVenta([{ productoId: cat.gaseosa, cantidad: 1 }], "transferencia");
+  const v1 = await registrarVenta(
+    [{ productoId: cat.empanada, cantidad: 1 }],
+    "efectivo",
+  );
+  const v2 = await registrarVenta(
+    [{ productoId: cat.combo, cantidad: 1 }],
+    "transferencia",
+  );
+  const v3 = await registrarVenta(
+    [{ productoId: cat.papas, cantidad: 2 }],
+    "efectivo",
+  );
+  await registrarVenta(
+    [{ productoId: cat.gaseosa, cantidad: 1 }],
+    "transferencia",
+  );
   await moverA(v1, medioDia(d2));
   await moverA(v2, medioDia(d2));
   await moverA(v3, medioDia(d1));
 
-  const dias = Object.fromEntries((await comparacion("dia")).map((d) => [d.clave, d]));
+  const dias = Object.fromEntries(
+    (await comparacion("dia")).map((d) => [d.clave, d]),
+  );
   assert.equal(dias[d2].total, 7000);
   assert.equal(dias[d1].total, 6000);
   assert.equal(dias[hoy].total, 1500);
@@ -129,4 +152,25 @@ test("7. Comparar por días, semanas y meses cuadra con las ventas", async () =>
   const suma = (gs) => gs.reduce((s, g) => s + g.total, 0);
   assert.equal(suma(await comparacion("semana")), 14500);
   assert.equal(suma(await comparacion("mes")), 14500);
+});
+
+test("Detalle del día: orden por hora, productos y acumulado; sin anuladas", async () => {
+  const cat = await crearCatalogo();
+  await llenar(cat, 100);
+  const { a, b, c } = await sembrarVentas(cat);
+  await anularVenta(b);
+
+  const ventas = await ventasDelDia(fechaHoy());
+  assert.equal(ventas.length, 5); // la anulada no aparece
+  assert.ok(ventas.every((v, i) => i === 0 || ventas[i - 1].fecha <= v.fecha));
+  assert.equal(ventas[0].id, a);
+  assert.deepEqual(
+    ventas[0].items.map((i) => [i.nombre, i.cantidad, i.subtotal]),
+    [["Empanada", 1, PRECIOS.empanada]],
+  );
+  assert.equal(ventas[1].id, c);
+  assert.equal(ventas[1].acumulado, PRECIOS.empanada + PRECIOS.combo);
+  // el acumulado final coincide con el total del reporte
+  const rep = await reporteRango(fechaHoy(), fechaHoy());
+  assert.equal(ventas.at(-1).acumulado, rep.total);
 });

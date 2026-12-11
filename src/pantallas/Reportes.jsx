@@ -1,9 +1,21 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { fechaHoy } from "../fechas";
-import { lunesDe, reporteRango, comparacion } from "../reportes";
+import {
+  lunesDe,
+  sumarDias,
+  reporteRango,
+  comparacion,
+  ventasDelDia,
+} from "../reportes";
 
 const pesos = (n) => `$${n.toLocaleString("es-CO")}`;
+
+const hora = (ms) =>
+  new Date(ms).toLocaleTimeString("es-CO", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
 function etiqueta(tipo, clave) {
   if (tipo === "mes") {
@@ -24,9 +36,154 @@ function etiqueta(tipo, clave) {
       });
 }
 
-export default function Reportes() {
+function Resumen({ reporte }) {
+  const masVendido = reporte.productos[0];
+  return (
+    <>
+      <h3>Resumen</h3>
+      <p>
+        Total vendido: <strong>{pesos(reporte.total)}</strong>
+      </p>
+      <p>Número de ventas: {reporte.numVentas}</p>
+      <p>Efectivo: {pesos(reporte.porMetodo.efectivo)}</p>
+      <p>Transferencia: {pesos(reporte.porMetodo.transferencia)}</p>
+      {masVendido && (
+        <p>
+          Más vendido: <strong>{masVendido.nombre}</strong> (
+          {masVendido.cantidad})
+        </p>
+      )}
+    </>
+  );
+}
+
+function TablaProductos({ reporte }) {
+  return (
+    <>
+      <h3>Ventas por producto</h3>
+      {reporte.productos.length === 0 ? (
+        <p>Sin ventas en este rango.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th>Cantidad</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {reporte.productos.map((f) => (
+              <tr key={f.productoId}>
+                <td>
+                  {f.nombre}
+                  {f.esCombo ? " (combo)" : ""}
+                </td>
+                <td>{f.cantidad}</td>
+                <td>{pesos(f.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
+// ======================= Vista principal: un día =======================
+function ReporteDia({ onVerPeriodos }) {
   const hoy = fechaHoy();
-  const [rango, setRango] = useState("hoy");
+  const [fecha, setFecha] = useState(hoy);
+  const esHoy = fecha === hoy;
+
+  const reporte = useLiveQuery(
+    () => (fecha ? reporteRango(fecha, fecha) : null),
+    [fecha],
+  );
+  const ventas = useLiveQuery(
+    () => (fecha ? ventasDelDia(fecha) : []),
+    [fecha],
+  );
+
+  const titulo = fecha ? etiqueta("dia", fecha) : "Elige una fecha";
+
+  return (
+    <div>
+      <h2>Reportes</h2>
+
+      <div>
+        <button onClick={() => fecha && setFecha(sumarDias(fecha, -1))}>
+          ← Día anterior
+        </button>{" "}
+        <input
+          type="date"
+          value={fecha}
+          max={hoy}
+          onChange={(e) => setFecha(e.target.value)}
+        />{" "}
+        <button
+          disabled={esHoy}
+          onClick={() => fecha && setFecha(sumarDias(fecha, 1))}
+        >
+          Día siguiente →
+        </button>{" "}
+        <button disabled={esHoy} onClick={() => setFecha(hoy)}>
+          Hoy
+        </button>
+      </div>
+
+      <h3>{esHoy ? `Hoy · ${titulo}` : titulo}</h3>
+
+      {reporte && <Resumen reporte={reporte} />}
+
+      <h3>Ventas del día</h3>
+      {ventas && ventas.length === 0 && <p>Sin ventas este día.</p>}
+      {ventas && ventas.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>Hora</th>
+              <th>Productos</th>
+              <th>Pago</th>
+              <th>Venta</th>
+              <th>Acumulado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ventas.map((v) => (
+              <tr key={v.id}>
+                <td>{hora(v.fecha)}</td>
+                <td>
+                  {v.items.map((i) => (
+                    <div key={i.productoId}>
+                      {i.cantidad}× {i.nombre}
+                    </div>
+                  ))}
+                </td>
+                <td>{v.metodoPago}</td>
+                <td>{pesos(v.total)}</td>
+                <td>
+                  <strong>{pesos(v.acumulado)}</strong>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {reporte && <TablaProductos reporte={reporte} />}
+
+      <p>
+        <button onClick={onVerPeriodos}>Ver periodos y comparar →</button>
+      </p>
+    </div>
+  );
+}
+
+// ================= Vista secundaria: periodos y comparación =================
+function Periodos({ onVolver }) {
+  const hoy = fechaHoy();
+  const [rango, setRango] = useState("semana");
   const [desdeP, setDesdeP] = useState(hoy);
   const [hastaP, setHastaP] = useState(hoy);
   const [agrupar, setAgrupar] = useState("dia");
@@ -45,11 +202,12 @@ export default function Reportes() {
   );
   const comp = useLiveQuery(() => comparacion(agrupar), [agrupar]);
 
-  const masVendido = reporte?.productos[0];
-
   return (
     <div>
-      <h2>Reportes</h2>
+      <p>
+        <button onClick={onVolver}>← Volver al día</button>
+      </p>
+      <h2>Reportes por periodo</h2>
 
       {/* ---------- Rango ---------- */}
       <div>
@@ -85,50 +243,11 @@ export default function Reportes() {
         </p>
       )}
 
-      {/* ---------- Resumen ---------- */}
       {reporte === null && <p>Elige un rango de fechas válido.</p>}
       {reporte && (
         <>
-          <h3>Resumen</h3>
-          <p>
-            Total vendido: <strong>{pesos(reporte.total)}</strong>
-          </p>
-          <p>Número de ventas: {reporte.numVentas}</p>
-          <p>Efectivo: {pesos(reporte.porMetodo.efectivo)}</p>
-          <p>Transferencia: {pesos(reporte.porMetodo.transferencia)}</p>
-          {masVendido && (
-            <p>
-              Más vendido: <strong>{masVendido.nombre}</strong> (
-              {masVendido.cantidad})
-            </p>
-          )}
-
-          <h3>Ventas por producto</h3>
-          {reporte.productos.length === 0 ? (
-            <p>Sin ventas en este rango.</p>
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Producto</th>
-                  <th>Cantidad</th>
-                  <th>Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {reporte.productos.map((f) => (
-                  <tr key={f.productoId}>
-                    <td>
-                      {f.nombre}
-                      {f.esCombo ? " (combo)" : ""}
-                    </td>
-                    <td>{f.cantidad}</td>
-                    <td>{pesos(f.total)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+          <Resumen reporte={reporte} />
+          <TablaProductos reporte={reporte} />
         </>
       )}
 
@@ -179,5 +298,14 @@ export default function Reportes() {
         </table>
       )}
     </div>
+  );
+}
+
+export default function Reportes() {
+  const [vista, setVista] = useState("dia");
+  return vista === "dia" ? (
+    <ReporteDia onVerPeriodos={() => setVista("periodos")} />
+  ) : (
+    <Periodos onVolver={() => setVista("dia")} />
   );
 }
