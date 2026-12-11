@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { fechaHoy } from "../fechas";
 import {
@@ -91,9 +91,8 @@ function TablaProductos({ reporte }) {
 }
 
 // ======================= Vista principal: un día =======================
-function ReporteDia({ onVerPeriodos }) {
+function ReporteDia({ fecha, setFecha, onVerPeriodos }) {
   const hoy = fechaHoy();
-  const [fecha, setFecha] = useState(hoy);
   const esHoy = fecha === hoy;
 
   const reporte = useLiveQuery(
@@ -302,10 +301,25 @@ function Periodos({ onVolver }) {
 }
 
 export default function Reportes() {
-  const [vista, setVista] = useState("dia");
+  // La vista vive en el historial del navegador, así el gesto de "atrás"
+  // desde periodos vuelve al día en vez de salir de Reportes.
+  const [vista, setVista] = useState(() => history.state?.vista ?? "dia");
+  const [fecha, setFecha] = useState(fechaHoy());
+
+  useEffect(() => {
+    const alNavegar = (e) => setVista(e.state?.vista ?? "dia");
+    window.addEventListener("popstate", alNavegar);
+    return () => window.removeEventListener("popstate", alNavegar);
+  }, []);
+
+  const verPeriodos = () => {
+    history.pushState({ tab: "reportes", vista: "periodos" }, "");
+    setVista("periodos");
+  };
+
   return vista === "dia" ? (
-    <ReporteDia onVerPeriodos={() => setVista("periodos")} />
+    <ReporteDia fecha={fecha} setFecha={setFecha} onVerPeriodos={verPeriodos} />
   ) : (
-    <Periodos onVolver={() => setVista("dia")} />
+    <Periodos onVolver={() => history.back()} />
   );
 }
