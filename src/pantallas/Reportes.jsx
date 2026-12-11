@@ -49,7 +49,7 @@ function Resumen({ reporte, descuento }) {
         <>
           <p>Salario empleados: −{pesos(descuento)}</p>
           <p>
-            Queda: <strong>{pesos(reporte.total - descuento)}</strong>
+            Ganancia neta: <strong>{pesos(reporte.total - descuento)}</strong>
           </p>
         </>
       )}
@@ -292,7 +292,7 @@ function Periodos({ onVolver }) {
               <th>Periodo</th>
               <th>Ventas</th>
               <th>Total</th>
-              <th>Queda</th>
+              <th>Ganancia neta</th>
               <th>vs anterior</th>
             </tr>
           </thead>
