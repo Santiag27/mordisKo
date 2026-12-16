@@ -24,7 +24,11 @@ export default function Vender() {
   const porId = Object.fromEntries(todos.map((p) => [p.id, p]));
 
   if (productos.length === 0)
-    return <p>No hay productos. Créalos en la pestaña "Productos".</p>;
+    return (
+      <p className="vacio">
+        No hay productos. Créalos en la pestaña "Productos".
+      </p>
+    );
 
   // Cuánto stock simple consume lo que ya está en el pedido
   const usado = {};
@@ -83,52 +87,108 @@ export default function Vender() {
 
   const pesos = (n) => `$${n.toLocaleString("es-CO")}`;
 
+  const lineas = Object.entries(carrito);
+
   return (
     <div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-        {productos.map((p) => (
-          <button
-            key={p.id}
-            disabled={disponible(p) <= 0 || cobrando}
-            onClick={() => agregar(p.id)}
-            style={{ padding: 16, fontSize: 16 }}
-          >
-            <strong>{p.nombre}</strong>
-            <br />
-            {pesos(p.precio)}
-            <br />
-            <small>quedan {disponible(p)}</small>
-          </button>
-        ))}
-      </div>
-      <h3>Pedido</h3>
-      {Object.keys(carrito).length === 0 && (
-        <p>Toca un producto para empezar.</p>
-      )}
-      <ul>
-        {Object.entries(carrito).map(([id, cant]) => (
-          <li key={id}>
-            {cant} × {porId[id].nombre} — {pesos(porId[id].precio * cant)}{" "}
-            <button onClick={() => quitar(id)} disabled={cobrando}>
-              −
+      <h2>Vender</h2>
+      <div className="tiles">
+        {productos.map((p) => {
+          const quedan = disponible(p);
+          const cant = carrito[p.id] ?? 0;
+          return (
+            <button
+              key={p.id}
+              className={`tile t${p.id % 6}${quedan <= 0 ? " agotado" : ""}`}
+              disabled={quedan <= 0 || cobrando}
+              onClick={() => agregar(p.id)}
+            >
+              {cant > 0 && (
+                <span key={cant} className="cant">
+                  {cant}
+                </span>
+              )}
+              <span className="nombre">
+                {p.nombre}
+                {p.esCombo ? <span className="chip">combo</span> : null}
+              </span>
+              <span className="precio">{pesos(p.precio)}</span>
+              <span className="quedan">
+                {quedan > 0
+                  ? `quedan ${quedan}`
+                  : cant > 0
+                    ? "Sin más unidades"
+                    : "Agotado"}
+              </span>
             </button>
-          </li>
-        ))}
-      </ul>
-      <h2>Total: {pesos(total)}</h2>
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
-      <button
-        disabled={total === 0 || cobrando}
-        onClick={() => cobrar("efectivo")}
-      >
-        {cobrando ? "Cobrando…" : "Efectivo"}
-      </button>{" "}
-      <button
-        disabled={total === 0 || cobrando}
-        onClick={() => cobrar("transferencia")}
-      >
-        {cobrando ? "Cobrando…" : "Transferencia"}
-      </button>
+          );
+        })}
+      </div>
+
+      <h3>Pedido</h3>
+      {lineas.length === 0 ? (
+        <p className="vacio">Toca un producto para empezar.</p>
+      ) : (
+        <ul className="lista pedido">
+          {lineas.map(([id, cant]) => (
+            <li key={id}>
+              <span className="linea">
+                <strong>{porId[id].nombre}</strong>
+                <small>{pesos(porId[id].precio * cant)}</small>
+              </span>
+              <span className="stepper">
+                <button
+                  aria-label={`Quitar una unidad de ${porId[id].nombre}`}
+                  onClick={() => quitar(id)}
+                  disabled={cobrando}
+                >
+                  −
+                </button>
+                <b>{cant}</b>
+                <button
+                  aria-label={`Agregar una unidad de ${porId[id].nombre}`}
+                  onClick={() => agregar(id)}
+                  disabled={disponible(porId[id]) <= 0 || cobrando}
+                >
+                  +
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {total > 0 && (
+        <div className="cobro">
+          <div className="total">
+            <span>Total</span>
+            <strong>{pesos(total)}</strong>
+          </div>
+          <div className="cobro-botones">
+            <button
+              className="primario"
+              disabled={cobrando}
+              onClick={() => cobrar("efectivo")}
+            >
+              {cobrando ? "Cobrando…" : "Efectivo"}
+            </button>
+            <button
+              className="oscuro"
+              disabled={cobrando}
+              onClick={() => cobrar("transferencia")}
+            >
+              {cobrando ? "Cobrando…" : "Transferencia"}
+            </button>
+          </div>
+        </div>
+      )}
+
       <VentasHoy />
     </div>
   );

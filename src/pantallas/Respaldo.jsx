@@ -50,35 +50,44 @@ export default function Respaldo() {
   return (
     <div>
       <h2>Respaldo</h2>
-      <p>
-        Último respaldo:{" "}
-        <strong>
-          {ultimo
-            ? ultimo.toLocaleString("es-CO", {
-                dateStyle: "medium",
-                timeStyle: "short",
-              })
-            : "nunca"}
-        </strong>
-      </p>
+      <div className="bloque">
+        <p>
+          Último respaldo:{" "}
+          <strong>
+            {ultimo
+              ? ultimo.toLocaleString("es-CO", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })
+              : "nunca"}
+          </strong>
+        </p>
+        <button className="primario" onClick={exportar}>
+          Descargar respaldo
+        </button>
+      </div>
 
-      <button onClick={exportar}>Descargar respaldo</button>
+      <div className="bloque" style={{ marginTop: 14 }}>
+        <h3>Restaurar</h3>
+        <p className="nota">
+          Si importas, se reemplazan los datos actuales. Si dudas, descarga un
+          respaldo antes.
+        </p>
+        <input
+          type="file"
+          accept="application/json,.json"
+          onChange={importar}
+          disabled={importando}
+        />
+        {importando && <p className="nota">Importando respaldo…</p>}
+      </div>
 
-      <h3>Restaurar</h3>
-      <p>
-        Si importas, se reemplazan los datos actuales. Si dudas, descarga un
-        respaldo antes.
-      </p>
-      <input
-        type="file"
-        accept="application/json,.json"
-        onChange={importar}
-        disabled={importando}
-      />
-      {importando && <p>Importando respaldo…</p>}
-
-      {mensaje && <p style={{ color: "seagreen" }}>{mensaje}</p>}
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
+      {mensaje && <p className="exito">{mensaje}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

@@ -83,7 +83,7 @@ export default function FormProducto({ producto, simples, onCerrar }) {
         />
       </label>
 
-      <label>
+      <label className="casilla">
         <input
           type="checkbox"
           checked={esCombo}
@@ -93,11 +93,12 @@ export default function FormProducto({ producto, simples, onCerrar }) {
       </label>
 
       {esCombo && (
-        <div>
+        <div className="bloque">
           <h3>Contenido del combo</h3>
           {componentes.map((c, i) => (
-            <div key={i}>
+            <div key={i} className="componente">
               <select
+                aria-label="Producto"
                 value={c.productoId}
                 onChange={(e) =>
                   cambiarComponente(i, "productoId", e.target.value)
@@ -110,6 +111,7 @@ export default function FormProducto({ producto, simples, onCerrar }) {
                 ))}
               </select>
               <input
+                aria-label="Cantidad"
                 type="number"
                 min="1"
                 value={c.cantidad}
@@ -119,6 +121,7 @@ export default function FormProducto({ producto, simples, onCerrar }) {
               />
               <button
                 type="button"
+                aria-label="Quitar del combo"
                 onClick={() => quitarComponente(i)}
                 disabled={guardando}
               >
@@ -136,13 +139,19 @@ export default function FormProducto({ producto, simples, onCerrar }) {
         </div>
       )}
 
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
-      <button onClick={guardar} disabled={guardando}>
-        {guardando ? "Guardando…" : "Guardar"}
-      </button>
-      <button type="button" onClick={onCerrar} disabled={guardando}>
-        Cancelar
-      </button>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="acciones">
+        <button className="primario" onClick={guardar} disabled={guardando}>
+          {guardando ? "Guardando…" : "Guardar"}
+        </button>
+        <button type="button" onClick={onCerrar} disabled={guardando}>
+          Cancelar
+        </button>
+      </div>
     </div>
   );
 }

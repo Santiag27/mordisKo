@@ -49,25 +49,51 @@ export default function Productos() {
 
   return (
     <div>
-      <h2>Productos</h2>
-      <button onClick={() => setEditando({})}>+ Nuevo producto</button>
-      <ul>
-        {productos.map((p) => (
-          <li key={p.id} style={{ opacity: p.activo ? 1 : 0.4 }}>
-            {p.nombre} {p.esCombo ? "(combo)" : ""} — $
-            {p.precio.toLocaleString("es-CO")}
-            <button onClick={() => setEditando(p)}>Editar</button>
-            {!p.activo && (
-              <button onClick={() => cambiarActivo(p.id, 1)} disabled={ocupado}>
-                Activar
-              </button>
-            )}
-            <button onClick={() => eliminar(p)} disabled={ocupado}>
-              Eliminar
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className="titulo-fila">
+        <h2>Productos</h2>
+        <button className="primario" onClick={() => setEditando({})}>
+          + Nuevo producto
+        </button>
+      </div>
+      {productos.length === 0 ? (
+        <p className="vacio">Aún no hay productos. Crea el primero.</p>
+      ) : (
+        <ul className="lista">
+          {productos.map((p) => (
+            <li key={p.id}>
+              <div className={`fila-item${p.activo ? "" : " inactivo"}`}>
+                <span>
+                  <strong>{p.nombre}</strong>{" "}
+                  {p.esCombo ? <span className="chip">combo</span> : null}{" "}
+                  {!p.activo && <span className="chip">inactivo</span>}
+                </span>
+                <strong>${p.precio.toLocaleString("es-CO")}</strong>
+              </div>
+              <div className="acciones" style={{ marginTop: 10 }}>
+                <button className="pequeno" onClick={() => setEditando(p)}>
+                  Editar
+                </button>
+                {!p.activo && (
+                  <button
+                    className="pequeno"
+                    onClick={() => cambiarActivo(p.id, 1)}
+                    disabled={ocupado}
+                  >
+                    Activar
+                  </button>
+                )}
+                <button
+                  className="peligro pequeno"
+                  onClick={() => eliminar(p)}
+                  disabled={ocupado}
+                >
+                  Eliminar
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

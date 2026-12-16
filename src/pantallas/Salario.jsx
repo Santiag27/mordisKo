@@ -27,9 +27,9 @@ function Candado({ onAbrir }) {
   };
 
   return (
-    <form onSubmit={enviar}>
+    <form className="candado" onSubmit={enviar}>
       <h2>Salario</h2>
-      <p>
+      <p className="nota">
         {primeraVez
           ? "Crea una contraseña para esta sección"
           : "Escribe la contraseña"}
@@ -39,6 +39,7 @@ function Candado({ onAbrir }) {
         value={clave}
         onChange={(e) => setClave(e.target.value)}
         placeholder="Contraseña"
+        autoComplete={primeraVez ? "new-password" : "current-password"}
       />
       {primeraVez && (
         <input
@@ -47,9 +48,15 @@ function Candado({ onAbrir }) {
           onChange={(e) => setRepetir(e.target.value)}
           placeholder="Repite la contraseña"
         />
-      )}{" "}
-      <button type="submit">{primeraVez ? "Crear y entrar" : "Entrar"}</button>
-      {error && <p>{error}</p>}
+      )}
+      <button type="submit" className="primario">
+        {primeraVez ? "Crear y entrar" : "Entrar"}
+      </button>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
     </form>
   );
 }
@@ -82,44 +89,67 @@ function Contenido() {
   return (
     <div>
       <h2>Salario</h2>
-      <p>
-        Salario diario asignado a los empleados:{" "}
+      <div className="salario-actual">
+        <small>Salario diario asignado a los empleados</small>
         <strong>{pesos(actual)}</strong>
+        <small>Se descuenta en cada día con ventas.</small>
+      </div>
+
+      <label>
+        Nuevo valor
+        <span className="fila-form">
+          <input
+            type="number"
+            inputMode="numeric"
+            min="0"
+            value={valor}
+            onChange={(e) => setValor(e.target.value)}
+            placeholder="Ej. 80000"
+          />
+          <button className="primario" onClick={guardar}>
+            Guardar
+          </button>
+        </span>
+      </label>
+      <p className="nota" style={{ marginTop: 8 }}>
+        Aplica desde hoy; los días anteriores conservan el suyo.
       </p>
-      <p>Se descuenta en cada día con ventas.</p>
-      <input
-        type="number"
-        inputMode="numeric"
-        min="0"
-        value={valor}
-        onChange={(e) => setValor(e.target.value)}
-        placeholder="Nuevo valor"
-      />{" "}
-      <button onClick={guardar}>Guardar</button>
-      <p>
-        El nuevo valor aplica desde hoy; los días anteriores conservan el suyo.
-      </p>
+
       {lista.length > 0 && (
         <>
           <h3>Historial</h3>
-          <ul>
+          <ul className="lista">
             {[...lista].reverse().map((s) => (
-              <li key={s.id}>
-                Desde {s.desde}: {pesos(s.valor)}
+              <li key={s.id} className="fila-item">
+                <span>Desde {s.desde}</span>
+                <strong>{pesos(s.valor)}</strong>
               </li>
             ))}
           </ul>
         </>
       )}
+
       <h3>Cambiar contraseña</h3>
-      <input
-        type="password"
-        value={nueva}
-        onChange={(e) => setNueva(e.target.value)}
-        placeholder="Nueva contraseña"
-      />{" "}
-      <button onClick={cambiarClave}>Cambiar</button>
-      {msg && <p>{msg}</p>}
+      <div className="fila-form">
+        <input
+          type="password"
+          aria-label="Nueva contraseña"
+          value={nueva}
+          onChange={(e) => setNueva(e.target.value)}
+          placeholder="Nueva contraseña"
+          autoComplete="new-password"
+        />
+        <button onClick={cambiarClave}>Cambiar</button>
+      </div>
+
+      {msg && (
+        <p
+          className={/guardado|cambiada/.test(msg) ? "exito" : "error"}
+          style={{ marginTop: 12 }}
+        >
+          {msg}
+        </p>
+      )}
     </div>
   );
 }

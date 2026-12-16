@@ -51,74 +51,87 @@ export default function Inventario() {
   }
 
   if (simples.length === 0)
-    return <p>No hay productos. Créalos en la pestaña "Productos".</p>;
+    return (
+      <p className="vacio">
+        No hay productos. Créalos en la pestaña "Productos".
+      </p>
+    );
 
   return (
     <div>
       <h2>Inventario</h2>
-      <p>Agrega unidades cada vez que compres o prepares más.</p>
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
-      <table>
-        <thead>
-          <tr>
-            <th>Producto</th>
-            <th>Hay</th>
-            <th>Agregar</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {simples.map((p) => (
-            <tr key={p.id}>
-              <td>{p.nombre}</td>
-              <td style={{ color: (p.stock ?? 0) === 0 ? "crimson" : "inherit" }}>
-                <strong>{p.stock ?? 0}</strong>
-              </td>
-              <td>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min="1"
-                  style={{ width: 70 }}
-                  value={cantidades[p.id] ?? ""}
-                  onChange={(e) =>
-                    setCantidades({ ...cantidades, [p.id]: e.target.value })
-                  }
-                  onKeyDown={(e) => e.key === "Enter" && agregar(p)}
-                />{" "}
-                <button onClick={() => agregar(p)} disabled={guardando}>
-                  + Agregar
-                </button>
-              </td>
-              <td>
-                <button onClick={() => corregir(p)} disabled={guardando}>
-                  Corregir
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <p className="nota">
+        Agrega unidades cada vez que compres o prepares más.
+      </p>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <ul className="lista">
+        {simples.map((p) => (
+          <li key={p.id}>
+            <div className="fila-item">
+              <strong>{p.nombre}</strong>
+              <span>
+                <span className={`stock${(p.stock ?? 0) === 0 ? " cero" : ""}`}>
+                  {p.stock ?? 0}
+                </span>{" "}
+                <small>hay</small>
+              </span>
+            </div>
+            <div className="fila-form" style={{ marginTop: 10 }}>
+              <input
+                type="number"
+                inputMode="numeric"
+                min="1"
+                aria-label={`Unidades a agregar de ${p.nombre}`}
+                placeholder="Cantidad"
+                value={cantidades[p.id] ?? ""}
+                onChange={(e) =>
+                  setCantidades({ ...cantidades, [p.id]: e.target.value })
+                }
+                onKeyDown={(e) => e.key === "Enter" && agregar(p)}
+              />
+              <button
+                className="primario"
+                onClick={() => agregar(p)}
+                disabled={guardando}
+              >
+                Agregar
+              </button>
+              <button onClick={() => corregir(p)} disabled={guardando}>
+                Corregir
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
 
       <h3>Últimos movimientos</h3>
       {movimientos.length === 0 ? (
-        <p>Todavía no has agregado nada.</p>
+        <p className="vacio">Todavía no has agregado nada.</p>
       ) : (
-        <ul>
+        <ul className="lista">
           {movimientos.map((m) => (
-            <li key={m.id}>
-              {new Date(m.fecha).toLocaleString("es-CO", {
-                day: "numeric",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-              {" · "}
-              {nombre(m.productoId)}
-              {" · "}
-              {m.tipo === "entrada"
-                ? `+${m.cantidad}`
-                : `corrección ${m.cantidad > 0 ? "+" : ""}${m.cantidad}`}
+            <li key={m.id} className="fila-item">
+              <span>
+                {nombre(m.productoId)}
+                <br />
+                <small>
+                  {new Date(m.fecha).toLocaleString("es-CO", {
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </small>
+              </span>
+              <span className="mov-cant">
+                {m.tipo === "entrada"
+                  ? `+${m.cantidad}`
+                  : `corrección ${m.cantidad > 0 ? "+" : ""}${m.cantidad}`}
+              </span>
             </li>
           ))}
         </ul>

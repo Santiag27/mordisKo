@@ -11,6 +11,7 @@ import {
 } from "../reportes";
 
 const pesos = (n) => `$${n.toLocaleString("es-CO")}`;
+const dinero = (n) => (n < 0 ? `−${pesos(-n)}` : pesos(n));
 
 const hora = (ms) =>
   new Date(ms).toLocaleTimeString("es-CO", {
@@ -18,51 +19,78 @@ const hora = (ms) =>
     minute: "2-digit",
   });
 
+const aDate = (clave) => {
+  const [y, m, d] = clave.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+
+const fechaLarga = (clave) =>
+  aDate(clave).toLocaleDateString("es-CO", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+
 function etiqueta(tipo, clave) {
   if (tipo === "mes") {
     const [y, m] = clave.split("-").map(Number);
     return new Date(y, m - 1, 1).toLocaleDateString("es-CO", {
-      month: "long",
+      month: "short",
       year: "numeric",
     });
   }
-  const [y, m, d] = clave.split("-").map(Number);
-  const fecha = new Date(y, m - 1, d);
+  const fecha = aDate(clave);
   return tipo === "semana"
-    ? `Semana del ${fecha.toLocaleDateString("es-CO", { day: "numeric", month: "short" })}`
-    : fecha.toLocaleDateString("es-CO", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-      });
+    ? `Sem. ${fecha.toLocaleDateString("es-CO", { day: "numeric", month: "short" })}`
+    : `${fecha.toLocaleDateString("es-CO", { weekday: "short" })} ${fecha.getDate()} ${fecha.toLocaleDateString("es-CO", { month: "short" })}`;
 }
 
 function Resumen({ reporte, descuento }) {
   const masVendido = reporte.productos[0];
+  const neta = reporte.total - (descuento ?? 0);
   return (
-    <>
-      <h3>Resumen</h3>
-      <p>
-        Total vendido: <strong>{pesos(reporte.total)}</strong>
-      </p>
-      {descuento !== undefined && (
-        <>
-          <p>Salario empleados: −{pesos(descuento)}</p>
-          <p>
-            Ganancia neta: <strong>{pesos(reporte.total - descuento)}</strong>
-          </p>
-        </>
-      )}
-      <p>Número de ventas: {reporte.numVentas}</p>
-      <p>Efectivo: {pesos(reporte.porMetodo.efectivo)}</p>
-      <p>Transferencia: {pesos(reporte.porMetodo.transferencia)}</p>
-      {masVendido && (
-        <p>
-          Más vendido: <strong>{masVendido.nombre}</strong> (
-          {masVendido.cantidad})
-        </p>
-      )}
-    </>
+    <section className="resumen">
+      <dl className="cuentas">
+        <div>
+          <dt>Total vendido</dt>
+          <dd>{pesos(reporte.total)}</dd>
+        </div>
+        {descuento !== undefined && (
+          <>
+            <div>
+              <dt>Salario empleados</dt>
+              <dd>−{pesos(descuento)}</dd>
+            </div>
+            <div className={`neta${neta < 0 ? " negativa" : ""}`}>
+              <dt>Ganancia neta</dt>
+              <dd>{dinero(neta)}</dd>
+            </div>
+          </>
+        )}
+      </dl>
+      <dl className="datos">
+        <div>
+          <dt>Ventas</dt>
+          <dd>{reporte.numVentas}</dd>
+        </div>
+        <div>
+          <dt>Efectivo</dt>
+          <dd>{pesos(reporte.porMetodo.efectivo)}</dd>
+        </div>
+        <div>
+          <dt>Transferencia</dt>
+          <dd>{pesos(reporte.porMetodo.transferencia)}</dd>
+        </div>
+        {masVendido && (
+          <div>
+            <dt>Más vendido</dt>
+            <dd>
+              {masVendido.nombre} ({masVendido.cantidad})
+            </dd>
+          </div>
+        )}
+      </dl>
+    </section>
   );
 }
 
@@ -71,29 +99,31 @@ function TablaProductos({ reporte }) {
     <>
       <h3>Ventas por producto</h3>
       {reporte.productos.length === 0 ? (
-        <p>Sin ventas en este rango.</p>
+        <p className="vacio">Sin ventas en este rango.</p>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Producto</th>
-              <th>Cantidad</th>
-              <th>Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {reporte.productos.map((f) => (
-              <tr key={f.productoId}>
-                <td>
-                  {f.nombre}
-                  {f.esCombo ? " (combo)" : ""}
-                </td>
-                <td>{f.cantidad}</td>
-                <td>{pesos(f.total)}</td>
+        <div className="tabla">
+          <table>
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th className="num">Cantidad</th>
+                <th className="num">Total</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {reporte.productos.map((f) => (
+                <tr key={f.productoId}>
+                  <td>
+                    {f.nombre}
+                    {f.esCombo ? " (combo)" : ""}
+                  </td>
+                  <td className="num">{f.cantidad}</td>
+                  <td className="num">{pesos(f.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );
@@ -112,88 +142,103 @@ function ReporteDia({ fecha, setFecha, onVerPeriodos }) {
     () => (fecha ? ventasDelDia(fecha) : []),
     [fecha],
   );
-
   const descuento = useLiveQuery(
     () => (fecha ? salarioEnRango(fecha, fecha) : 0),
     [fecha],
   );
 
-  const titulo = fecha ? etiqueta("dia", fecha) : "Elige una fecha";
-
   return (
     <div>
       <h2>Reportes</h2>
 
-      <div>
-        <button onClick={() => fecha && setFecha(sumarDias(fecha, -1))}>
-          ← Día anterior
-        </button>{" "}
+      <div className="dia-nav">
+        <button
+          aria-label="Día anterior"
+          onClick={() => fecha && setFecha(sumarDias(fecha, -1))}
+        >
+          ‹
+        </button>
         <input
           type="date"
+          aria-label="Fecha del reporte"
           value={fecha}
           max={hoy}
           onChange={(e) => setFecha(e.target.value)}
-        />{" "}
+        />
         <button
+          aria-label="Día siguiente"
           disabled={esHoy}
           onClick={() => fecha && setFecha(sumarDias(fecha, 1))}
         >
-          Día siguiente →
-        </button>{" "}
-        <button disabled={esHoy} onClick={() => setFecha(hoy)}>
-          Hoy
+          ›
         </button>
       </div>
 
-      <h3>{esHoy ? `Hoy · ${titulo}` : titulo}</h3>
+      <div className="dia-titulo">
+        <h3>{fecha ? fechaLarga(fecha) : "Elige una fecha"}</h3>
+        {esHoy ? (
+          <span className="chip aviso">Hoy</span>
+        ) : (
+          <button className="pequeno" onClick={() => setFecha(hoy)}>
+            Ir a hoy
+          </button>
+        )}
+      </div>
 
       {reporte && <Resumen reporte={reporte} descuento={descuento} />}
 
       <h3>Ventas del día</h3>
-      {ventas && ventas.length === 0 && <p>Sin ventas este día.</p>}
+      {ventas && ventas.length === 0 && (
+        <p className="vacio">Sin ventas este día.</p>
+      )}
       {ventas && ventas.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>Hora</th>
-              <th>Productos</th>
-              <th>Pago</th>
-              <th>Venta</th>
-              <th>Acumulado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ventas.map((v) => (
-              <tr key={v.id}>
-                <td>{hora(v.fecha)}</td>
-                <td>
-                  {v.items.map((i) => (
-                    <div key={i.productoId}>
-                      {i.cantidad}× {i.nombre}
-                    </div>
-                  ))}
-                </td>
-                <td>{v.metodoPago}</td>
-                <td>{pesos(v.total)}</td>
-                <td>
-                  <strong>{pesos(v.acumulado)}</strong>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ol className="lista">
+          {ventas.map((v) => (
+            <li key={v.id} className="venta">
+              <time>{hora(v.fecha)}</time>
+              <div>
+                {v.items.map((i) => (
+                  <div key={i.productoId}>
+                    {i.cantidad}× {i.nombre}
+                  </div>
+                ))}
+                <span className="pago">{v.metodoPago}</span>
+              </div>
+              <div className="importe">
+                <strong>{pesos(v.total)}</strong>
+                <small>Acumulado {pesos(v.acumulado)}</small>
+              </div>
+            </li>
+          ))}
+        </ol>
       )}
 
       {reporte && <TablaProductos reporte={reporte} />}
 
-      <p>
-        <button onClick={onVerPeriodos}>Ver periodos y comparar →</button>
-      </p>
+      <button className="ver-periodos" onClick={onVerPeriodos}>
+        Ver periodos y comparar
+      </button>
     </div>
   );
 }
 
 // ================= Vista secundaria: periodos y comparación =================
+function Segmentos({ opciones, valor, onCambiar }) {
+  return (
+    <div className="segmentos">
+      {opciones.map(([v, texto]) => (
+        <button
+          key={v}
+          aria-pressed={valor === v}
+          onClick={() => onCambiar(v)}
+        >
+          {texto}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Periodos({ onVolver }) {
   const hoy = fechaHoy();
   const [rango, setRango] = useState("semana");
@@ -214,107 +259,106 @@ function Periodos({ onVolver }) {
     [desde, hasta],
   );
   const descuento = useLiveQuery(
-    () => (desde && hasta && desde <= hasta ? salarioEnRango(desde, hasta) : 0),
+    () =>
+      desde && hasta && desde <= hasta ? salarioEnRango(desde, hasta) : 0,
     [desde, hasta],
   );
   const comp = useLiveQuery(() => comparacion(agrupar), [agrupar]);
 
   return (
     <div>
-      <p>
-        <button onClick={onVolver}>← Volver al día</button>
-      </p>
-      <h2>Reportes por periodo</h2>
+      <button className="volver pequeno" onClick={onVolver}>
+        ‹ Volver al día
+      </button>
+      <h2 style={{ marginTop: 14 }}>Reportes por periodo</h2>
 
-      {/* ---------- Rango ---------- */}
-      <div>
-        {[
+      <Segmentos
+        valor={rango}
+        onCambiar={setRango}
+        opciones={[
           ["hoy", "Hoy"],
-          ["semana", "Esta semana"],
-          ["mes", "Este mes"],
+          ["semana", "Semana"],
+          ["mes", "Mes"],
           ["personalizado", "Fechas"],
-        ].map(([valor, texto]) => (
-          <button
-            key={valor}
-            disabled={rango === valor}
-            onClick={() => setRango(valor)}
-          >
-            {texto}
-          </button>
-        ))}
-      </div>
+        ]}
+      />
       {rango === "personalizado" && (
-        <p>
-          Desde{" "}
-          <input
-            type="date"
-            value={desdeP}
-            onChange={(e) => setDesdeP(e.target.value)}
-          />{" "}
-          hasta{" "}
-          <input
-            type="date"
-            value={hastaP}
-            onChange={(e) => setHastaP(e.target.value)}
-          />
-        </p>
+        <div className="rango-fechas">
+          <label>
+            Desde
+            <input
+              type="date"
+              value={desdeP}
+              onChange={(e) => setDesdeP(e.target.value)}
+            />
+          </label>
+          <label>
+            Hasta
+            <input
+              type="date"
+              value={hastaP}
+              onChange={(e) => setHastaP(e.target.value)}
+            />
+          </label>
+        </div>
       )}
 
-      {reporte === null && <p>Elige un rango de fechas válido.</p>}
-      {reporte && (
-        <>
-          <Resumen reporte={reporte} descuento={descuento} />
-          <TablaProductos reporte={reporte} />
-        </>
-      )}
+      <div style={{ marginTop: 14 }}>
+        {reporte === null && (
+          <p className="vacio">Elige un rango de fechas válido.</p>
+        )}
+        {reporte && (
+          <>
+            <Resumen reporte={reporte} descuento={descuento} />
+            <TablaProductos reporte={reporte} />
+          </>
+        )}
+      </div>
 
-      {/* ---------- Comparación ---------- */}
       <h3>Comparar periodos</h3>
-      <div>
-        {[
+      <Segmentos
+        valor={agrupar}
+        onCambiar={setAgrupar}
+        opciones={[
           ["dia", "Días"],
           ["semana", "Semanas"],
           ["mes", "Meses"],
-        ].map(([valor, texto]) => (
-          <button
-            key={valor}
-            disabled={agrupar === valor}
-            onClick={() => setAgrupar(valor)}
-          >
-            {texto}
-          </button>
-        ))}
-      </div>
+        ]}
+      />
       {comp && (
-        <table>
-          <thead>
-            <tr>
-              <th>Periodo</th>
-              <th>Ventas</th>
-              <th>Total</th>
-              <th>Ganancia neta</th>
-              <th>vs anterior</th>
-            </tr>
-          </thead>
-          <tbody>
-            {comp.map((g, i) => {
-              const dif = i > 0 ? g.total - comp[i - 1].total : null;
-              return (
-                <tr key={g.clave}>
-                  <td>{etiqueta(agrupar, g.clave)}</td>
-                  <td>{g.numVentas}</td>
-                  <td>{pesos(g.total)}</td>
-                  <td>{pesos(g.neto)}</td>
-                  <td>
-                    {dif === null
-                      ? "—"
-                      : `${dif > 0 ? "+" : dif < 0 ? "−" : ""}${pesos(Math.abs(dif))}`}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="tabla" style={{ marginTop: 10 }}>
+          <table className="comp">
+            <thead>
+              <tr>
+                <th>Periodo</th>
+                <th className="num">Ventas</th>
+                <th className="num">Total</th>
+                <th className="num">Ganancia neta</th>
+                <th className="num">vs anterior</th>
+              </tr>
+            </thead>
+            <tbody>
+              {comp.map((g, i) => {
+                const dif = i > 0 ? g.total - comp[i - 1].total : null;
+                return (
+                  <tr key={g.clave}>
+                    <td>{etiqueta(agrupar, g.clave)}</td>
+                    <td className="num">{g.numVentas}</td>
+                    <td className="num">{pesos(g.total)}</td>
+                    <td className="num">{dinero(g.neto)}</td>
+                    <td
+                      className={`num ${dif > 0 ? "sube" : dif < 0 ? "baja" : ""}`}
+                    >
+                      {dif === null
+                        ? "—"
+                        : `${dif > 0 ? "+" : dif < 0 ? "−" : ""}${pesos(Math.abs(dif))}`}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
@@ -338,7 +382,11 @@ export default function Reportes() {
   };
 
   return vista === "dia" ? (
-    <ReporteDia fecha={fecha} setFecha={setFecha} onVerPeriodos={verPeriodos} />
+    <ReporteDia
+      fecha={fecha}
+      setFecha={setFecha}
+      onVerPeriodos={verPeriodos}
+    />
   ) : (
     <Periodos onVolver={() => history.back()} />
   );

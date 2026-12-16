@@ -37,32 +37,38 @@ export default function VentasHoy() {
   return (
     <div>
       <h3>Ventas de hoy</h3>
-      <ul>
-        {ventas.map((v) => (
-          <li
-            key={v.id}
-            style={{
-              textDecoration: v.anulada ? "line-through" : "none",
-              opacity: v.anulada ? 0.5 : 1,
-            }}
-          >
-            {new Date(v.fecha).toLocaleTimeString("es-CO", {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-            {" · "}
-            {v.detalle}
-            {" · "}${v.total.toLocaleString("es-CO")}
-            {" · "}
-            {v.metodoPago}{" "}
-            {!v.anulada && (
-              <button onClick={() => anular(v.id)} disabled={anulando}>
-                {anulando ? "Anulando…" : "Anular"}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+      {ventas.length === 0 ? (
+        <p className="vacio">Todavía no hay ventas hoy.</p>
+      ) : (
+        <ul className="lista">
+          {ventas.map((v) => (
+            <li key={v.id} className={`venta${v.anulada ? " anulada" : ""}`}>
+              <time>
+                {new Date(v.fecha).toLocaleTimeString("es-CO", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </time>
+              <div>
+                {v.detalle}
+                <span className="pago">{v.metodoPago}</span>
+              </div>
+              <div className="importe">
+                <strong>${v.total.toLocaleString("es-CO")}</strong>
+                {!v.anulada && (
+                  <button
+                    className="peligro pequeno"
+                    onClick={() => anular(v.id)}
+                    disabled={anulando}
+                  >
+                    {anulando ? "Anulando…" : "Anular"}
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -12,11 +12,17 @@ export default defineConfig({
         short_name: "mordisKo",
         start_url: "/",
         display: "standalone",
-        background_color: "#ffffff",
-        theme_color: "#d9480f",
+        background_color: "#f3f4f6",
+        theme_color: "#c8420c",
+        lang: "es",
         icons: [
           { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
-          { src: "pwa-512x512.png", sizes: "512x512", type: "image/png" },
+          {
+            src: "pwa-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any maskable",
+          },
         ],
       },
       workbox: {
