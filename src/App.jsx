@@ -43,11 +43,11 @@ function Icono({ d }) {
 function Logo() {
   return (
     <svg viewBox="0 0 512 512" aria-hidden="true">
-      <rect width="512" height="512" fill="#c8420c" />
-      <circle cx="256" cy="262" r="150" fill="#fff" />
-      <circle cx="371" cy="166" r="52" fill="#c8420c" />
-      <circle cx="396" cy="224" r="32" fill="#c8420c" />
-      <circle cx="317" cy="131" r="32" fill="#c8420c" />
+      <rect width="512" height="512" fill="#231710" />
+      <circle cx="256" cy="262" r="150" fill="#fcb738" />
+      <circle cx="371" cy="166" r="52" fill="#231710" />
+      <circle cx="396" cy="224" r="32" fill="#231710" />
+      <circle cx="317" cy="131" r="32" fill="#231710" />
     </svg>
   );
 }
@@ -77,7 +77,10 @@ export default function App() {
     <div className="app">
       <header className="cabecera">
         <Logo />
-        <span>mordisKo</span>
+        <span className="marca">
+          <b>Mordis</b>
+          <i>Ko</i>
+        </span>
       </header>
       <main className="contenido">
         <Pantalla />

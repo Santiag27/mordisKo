@@ -50,64 +50,69 @@ function Resumen({ reporte, descuento, base }) {
   const masVendido = reporte.productos[0];
   const neta = reporte.total - (descuento ?? 0);
   return (
-    <section className="resumen">
-      <dl className="cuentas">
-        <div>
-          <dt>Total vendido</dt>
-          <dd>{pesos(reporte.total)}</dd>
-        </div>
-        {descuento !== undefined && (
-          <>
-            <div>
-              <dt>Salario empleados</dt>
-              <dd>−{pesos(descuento)}</dd>
-            </div>
-            <div className={`neta${neta < 0 ? " negativa" : ""}`}>
-              <dt>Ganancia neta</dt>
-              <dd>{dinero(neta)}</dd>
-            </div>
-          </>
-        )}
-      </dl>
-      {base !== undefined && (
-        <dl className="cuentas caja">
-          <div>
-            <dt>Base de caja</dt>
-            <dd>{pesos(base)}</dd>
+    <>
+      <section className="hero">
+        <dl className="cuentas">
+          <div className="principal">
+            <dt>Total vendido</dt>
+            <dd>{pesos(reporte.total)}</dd>
           </div>
-          <div>
-            <dt>Efectivo vendido</dt>
-            <dd>+{pesos(reporte.porMetodo.efectivo)}</dd>
-          </div>
-          <div className="total-caja">
-            <dt>Debe haber en caja</dt>
-            <dd>{pesos(base + reporte.porMetodo.efectivo)}</dd>
-          </div>
+          {descuento !== undefined && (
+            <>
+              <div>
+                <dt>Salario empleados</dt>
+                <dd>−{pesos(descuento)}</dd>
+              </div>
+              <div className={`neta${neta < 0 ? " negativa" : ""}`}>
+                <dt>Ganancia neta</dt>
+                <dd>{dinero(neta)}</dd>
+              </div>
+            </>
+          )}
         </dl>
-      )}
-      <dl className="datos">
-        <div>
-          <dt>Ventas</dt>
-          <dd>{reporte.numVentas}</dd>
-        </div>
-        <div>
-          <dt>Efectivo</dt>
-          <dd>{pesos(reporte.porMetodo.efectivo)}</dd>
-        </div>
-        <div>
-          <dt>Transferencia</dt>
-          <dd>{pesos(reporte.porMetodo.transferencia)}</dd>
-        </div>
-        {masVendido && (
-          <div>
-            <dt>Más vendido</dt>
-            <dd>
-              {masVendido.nombre} ({masVendido.cantidad})
-            </dd>
-          </div>
+      </section>
+
+      <section className="resumen">
+        {base !== undefined && (
+          <dl className="cuentas caja">
+            <div>
+              <dt>Base de caja</dt>
+              <dd>{pesos(base)}</dd>
+            </div>
+            <div>
+              <dt>Efectivo vendido</dt>
+              <dd>+{pesos(reporte.porMetodo.efectivo)}</dd>
+            </div>
+            <div className="total-caja">
+              <dt>Debe haber en caja</dt>
+              <dd>{pesos(base + reporte.porMetodo.efectivo)}</dd>
+            </div>
+          </dl>
         )}
-      </dl>
-    </section>
+        <dl className="datos">
+          <div>
+            <dt>Ventas</dt>
+            <dd>{reporte.numVentas}</dd>
+          </div>
+          <div>
+            <dt>Efectivo</dt>
+            <dd>{pesos(reporte.porMetodo.efectivo)}</dd>
+          </div>
+          <div>
+            <dt>Transferencia</dt>
+            <dd>{pesos(reporte.porMetodo.transferencia)}</dd>
+          </div>
+          {masVendido && (
+            <div>
+              <dt>Más vendido</dt>
+              <dd>
+                {masVendido.nombre} ({masVendido.cantidad})
+              </dd>
+            </div>
+          )}
+        </dl>
+      </section>
+    </>
   );
 }
 

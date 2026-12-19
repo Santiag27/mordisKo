@@ -99,7 +99,7 @@ export default function Vender() {
           return (
             <button
               key={p.id}
-              className={`tile t${p.id % 6}${quedan <= 0 ? " agotado" : ""}`}
+              className={`tile${cant > 0 ? " enpedido" : ""}${quedan <= 0 ? " agotado" : ""}`}
               disabled={quedan <= 0 || cobrando}
               onClick={() => agregar(p.id)}
             >
@@ -119,6 +119,9 @@ export default function Vender() {
                   : cant > 0
                     ? "Sin más unidades"
                     : "Agotado"}
+              </span>
+              <span className="mas" aria-hidden="true">
+                +
               </span>
             </button>
           );

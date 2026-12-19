@@ -4,6 +4,9 @@ import { db } from "../db";
 import { agregarInventario, corregirInventario } from "../inventario";
 import { useProteger } from "../useProteger";
 
+// Desde esta cantidad hacia abajo se avisa "Stock bajo"
+const STOCK_BAJO = 5;
+
 export default function Inventario() {
   const [cantidades, setCantidades] = useState({}); // { productoId: "texto del input" }
   const [error, setError] = useState("");
@@ -72,7 +75,12 @@ export default function Inventario() {
         {simples.map((p) => (
           <li key={p.id}>
             <div className="fila-item">
-              <strong>{p.nombre}</strong>
+              <span>
+                <strong>{p.nombre}</strong>{" "}
+                {(p.stock ?? 0) <= STOCK_BAJO && (
+                  <span className="chip alerta">Stock bajo</span>
+                )}
+              </span>
               <span>
                 <span className={`stock${(p.stock ?? 0) === 0 ? " cero" : ""}`}>
                   {p.stock ?? 0}

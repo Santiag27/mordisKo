@@ -12,8 +12,8 @@ export default defineConfig({
         short_name: "mordisKo",
         start_url: "/",
         display: "standalone",
-        background_color: "#f3f4f6",
-        theme_color: "#c8420c",
+        background_color: "#f5ecdd",
+        theme_color: "#f5ecdd",
         lang: "es",
         icons: [
           { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
