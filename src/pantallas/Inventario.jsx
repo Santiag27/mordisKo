@@ -3,9 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
 import { agregarInventario, corregirInventario } from "../inventario";
 import { useProteger } from "../useProteger";
-
-// Desde esta cantidad hacia abajo se avisa "Stock bajo"
-const STOCK_BAJO = 5;
+import { STOCK_BAJO } from "../config";
 
 export default function Inventario() {
   const [cantidades, setCantidades] = useState({}); // { productoId: "texto del input" }

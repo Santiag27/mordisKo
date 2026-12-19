@@ -5,40 +5,33 @@ import Reportes from "./pantallas/Reportes";
 import Inventario from "./pantallas/Inventario";
 import Salario from "./pantallas/Salario";
 import Respaldo from "./pantallas/Respaldo";
+import Inicio from "./pantallas/Inicio";
+import Mas from "./pantallas/Mas";
+import { Icono } from "./Icono";
+import { ICONOS } from "./iconos";
 
-// [texto del menú, pantalla, dibujo del ícono]
-const pantallas = {
-  vender: ["Vender", Vender, "M6 7h12l1 13H5L6 7zM9 7a3 3 0 0 1 6 0"],
-  inventario: [
-    "Inventario",
-    Inventario,
-    "M4 8l8-4 8 4v8l-8 4-8-4V8zM4 8l8 4 8-4M12 12v8",
-  ],
-  productos: ["Productos", Productos, "M3 12V4h8l10 10-8 8L3 12zM7.5 8.5h.01"],
-  reportes: ["Reportes", Reportes, "M5 20V10M12 20V4M19 20v-7"],
-  salario: [
-    "Salario",
-    Salario,
-    "M3 7h15a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zM3 7l2-3h11M16 14h2",
-  ],
-  respaldo: ["Respaldo", Respaldo, "M12 3v12M7 11l5 5 5-5M4 20h16"],
+const PANTALLAS = {
+  inicio: Inicio,
+  vender: Vender,
+  inventario: Inventario,
+  reportes: Reportes,
+  mas: Mas,
+  productos: Productos,
+  salario: Salario,
+  respaldo: Respaldo,
 };
 
-function Icono({ d }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d={d} />
-    </svg>
-  );
-}
+// Botones del menú de abajo
+const MENU = [
+  ["inicio", "Inicio"],
+  ["vender", "Vender"],
+  ["inventario", "Inventario"],
+  ["reportes", "Reportes"],
+  ["mas", "Más"],
+];
+
+// Las secciones que viven dentro de "Más" iluminan ese botón
+const BOTON_DE = { productos: "mas", salario: "mas", respaldo: "mas" };
 
 function Logo() {
   return (
@@ -53,15 +46,15 @@ function Logo() {
 }
 
 export default function App() {
-  const [tab, setTab] = useState("vender");
-  const Pantalla = pantallas[tab][1];
+  const [tab, setTab] = useState("inicio");
+  const Pantalla = PANTALLAS[tab];
 
   useEffect(() => {
     // La primera entrada del historial es la pantalla inicial
-    history.replaceState({ tab: "vender" }, "");
+    history.replaceState({ tab: "inicio" }, "");
 
     // Al hacer "atrás" (o "adelante"), mostrar la sección guardada en esa entrada
-    const alNavegar = (e) => setTab(e.state?.tab ?? "vender");
+    const alNavegar = (e) => setTab(e.state?.tab ?? "inicio");
     window.addEventListener("popstate", alNavegar);
     return () => window.removeEventListener("popstate", alNavegar);
   }, []);
@@ -83,17 +76,17 @@ export default function App() {
         </span>
       </header>
       <main className="contenido">
-        <Pantalla />
+        <Pantalla irA={irA} />
       </main>
       <nav className="menu" aria-label="Secciones">
         <div className="menu-in">
-          {Object.entries(pantallas).map(([t, [texto, , icono]]) => (
+          {MENU.map(([t, texto]) => (
             <button
               key={t}
               onClick={() => irA(t)}
-              aria-current={tab === t ? "page" : undefined}
+              aria-current={(BOTON_DE[tab] ?? tab) === t ? "page" : undefined}
             >
-              <Icono d={icono} />
+              <Icono d={ICONOS[t]} />
               {texto}
             </button>
           ))}
