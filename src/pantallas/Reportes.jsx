@@ -9,6 +9,7 @@ import {
   ventasDelDia,
   salarioEnRango,
 } from "../reportes";
+import { baseDelDia, guardarBase, baseEnRango } from "../bases";
 
 const pesos = (n) => `$${n.toLocaleString("es-CO")}`;
 const dinero = (n) => (n < 0 ? `−${pesos(-n)}` : pesos(n));
@@ -45,7 +46,7 @@ function etiqueta(tipo, clave) {
     : `${fecha.toLocaleDateString("es-CO", { weekday: "short" })} ${fecha.getDate()} ${fecha.toLocaleDateString("es-CO", { month: "short" })}`;
 }
 
-function Resumen({ reporte, descuento }) {
+function Resumen({ reporte, descuento, base }) {
   const masVendido = reporte.productos[0];
   const neta = reporte.total - (descuento ?? 0);
   return (
@@ -68,6 +69,22 @@ function Resumen({ reporte, descuento }) {
           </>
         )}
       </dl>
+      {base !== undefined && (
+        <dl className="cuentas caja">
+          <div>
+            <dt>Base de caja</dt>
+            <dd>{pesos(base)}</dd>
+          </div>
+          <div>
+            <dt>Efectivo vendido</dt>
+            <dd>+{pesos(reporte.porMetodo.efectivo)}</dd>
+          </div>
+          <div className="total-caja">
+            <dt>Debe haber en caja</dt>
+            <dd>{pesos(base + reporte.porMetodo.efectivo)}</dd>
+          </div>
+        </dl>
+      )}
       <dl className="datos">
         <div>
           <dt>Ventas</dt>
@@ -129,6 +146,51 @@ function TablaProductos({ reporte }) {
   );
 }
 
+// Se vuelve a crear al cambiar de día (key), así el campo siempre parte del valor guardado
+function EditorBase({ fecha, base }) {
+  const [texto, setTexto] = useState(base ? String(base) : "");
+  const [msg, setMsg] = useState("");
+
+  const guardar = async () => {
+    const n = texto === "" ? 0 : Math.round(Number(texto));
+    if (!(n >= 0)) return setMsg("Escribe un valor válido");
+    await guardarBase(fecha, n);
+    setMsg("Base guardada");
+  };
+
+  return (
+    <div className="bloque base-editor">
+      <label>
+        Base de caja del día
+        <span className="fila-form">
+          <input
+            type="number"
+            inputMode="numeric"
+            min="0"
+            value={texto}
+            onChange={(e) => {
+              setTexto(e.target.value);
+              setMsg("");
+            }}
+            placeholder="Ej. 100000"
+          />
+          <button className="primario" onClick={guardar}>
+            Guardar
+          </button>
+        </span>
+      </label>
+      {msg && (
+        <p
+          className={msg === "Base guardada" ? "exito" : "error"}
+          style={{ margin: "8px 0 0" }}
+        >
+          {msg}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ======================= Vista principal: un día =======================
 function ReporteDia({ fecha, setFecha, onVerPeriodos }) {
   const hoy = fechaHoy();
@@ -146,6 +208,7 @@ function ReporteDia({ fecha, setFecha, onVerPeriodos }) {
     () => (fecha ? salarioEnRango(fecha, fecha) : 0),
     [fecha],
   );
+  const base = useLiveQuery(() => (fecha ? baseDelDia(fecha) : 0), [fecha]);
 
   return (
     <div>
@@ -185,7 +248,13 @@ function ReporteDia({ fecha, setFecha, onVerPeriodos }) {
         )}
       </div>
 
-      {reporte && <Resumen reporte={reporte} descuento={descuento} />}
+      {base !== undefined && (
+        <EditorBase key={fecha} fecha={fecha} base={base} />
+      )}
+
+      {reporte && (
+        <Resumen reporte={reporte} descuento={descuento} base={base} />
+      )}
 
       <h3>Ventas del día</h3>
       {ventas && ventas.length === 0 && (
@@ -263,6 +332,10 @@ function Periodos({ onVolver }) {
       desde && hasta && desde <= hasta ? salarioEnRango(desde, hasta) : 0,
     [desde, hasta],
   );
+  const baseRango = useLiveQuery(
+    () => (desde && hasta && desde <= hasta ? baseEnRango(desde, hasta) : 0),
+    [desde, hasta],
+  );
   const comp = useLiveQuery(() => comparacion(agrupar), [agrupar]);
 
   return (
@@ -309,7 +382,11 @@ function Periodos({ onVolver }) {
         )}
         {reporte && (
           <>
-            <Resumen reporte={reporte} descuento={descuento} />
+            <Resumen
+              reporte={reporte}
+              descuento={descuento}
+              base={baseRango}
+            />
             <TablaProductos reporte={reporte} />
           </>
         )}

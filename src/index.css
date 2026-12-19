@@ -602,6 +602,25 @@ td {
 .cuentas .neta.negativa {
   color: var(--peligro);
 }
+.cuentas.caja {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--linea);
+}
+.cuentas .total-caja {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 2px solid var(--linea-fuerte);
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-stretch: 85%;
+}
+.cuentas .total-caja dd {
+  font-weight: 800;
+}
+.base-editor {
+  margin-bottom: 12px;
+}
 .datos {
   display: grid;
   grid-template-columns: 1fr 1fr;

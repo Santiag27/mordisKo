@@ -36,3 +36,8 @@ db.version(2)
 db.version(3).stores({
   salarios: "++id, desde",
 });
+
+// Versión 4: base con la que empieza la caja cada día
+db.version(4).stores({
+  bases: "fecha",
+});
