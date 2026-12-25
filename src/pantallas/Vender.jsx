@@ -1,23 +1,41 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
-import { registrarVenta } from "../ventas";
+import {
+  listaPedidos,
+  crearPedido,
+  cambiarCantidad,
+  descartarPedido,
+  cobrarPedido,
+} from "../pedidos";
 import { useProteger } from "../useProteger";
 import VentasHoy from "./VentasHoy";
 
+const LLAVE_ACTIVO = "pedidoActivo";
+const pesos = (n) => `$${n.toLocaleString("es-CO")}`;
+
 export default function Vender() {
-  const [carrito, setCarrito] = useState({}); // { productoId: cantidad }
   const [error, setError] = useState("");
   const [proteger, cobrando] = useProteger();
+  // El pedido que se está atendiendo; se recuerda aunque cambies de sección
+  const [activoId, setActivoId] = useState(
+    () => Number(localStorage.getItem(LLAVE_ACTIVO)) || null,
+  );
+  const elegir = (id) => {
+    setActivoId(id);
+    if (id) localStorage.setItem(LLAVE_ACTIVO, String(id));
+    else localStorage.removeItem(LLAVE_ACTIVO);
+  };
 
   const datos = useLiveQuery(async () => ({
     todos: await db.productos.toArray(),
     comps: await db.componentesCombo.toArray(),
+    pedidos: await listaPedidos(),
   }));
 
   if (!datos) return null;
 
-  const { todos, comps } = datos;
+  const { todos, comps, pedidos } = datos;
   // Se venden solo los activos, pero el inventario de un componente de combo
   // se lee aunque ese componente esté desactivado
   const productos = todos.filter((p) => p.activo === 1);
@@ -30,18 +48,28 @@ export default function Vender() {
       </p>
     );
 
-  // Cuánto stock simple consume lo que ya está en el pedido
+  // El pedido activo: el elegido, o si ya no existe, el más antiguo que siga abierto
+  const activo = pedidos.find((p) => p.id === activoId) ?? pedidos[0] ?? null;
+  const items = activo
+    ? Object.entries(activo.items).filter(([id]) => porId[id])
+    : [];
+
+  // Cuánto stock simple tienen apartado TODOS los pedidos abiertos
   const usado = {};
-  for (const [id, cant] of Object.entries(carrito)) {
-    const p = porId[id];
-    if (p.esCombo) {
-      comps
-        .filter((c) => c.comboId === p.id)
-        .forEach((c) => {
-          usado[c.productoId] = (usado[c.productoId] ?? 0) + c.cantidad * cant;
-        });
-    } else {
-      usado[p.id] = (usado[p.id] ?? 0) + cant;
+  for (const ped of pedidos) {
+    for (const [id, cant] of Object.entries(ped.items)) {
+      const p = porId[id];
+      if (!p) continue;
+      if (p.esCombo) {
+        comps
+          .filter((c) => c.comboId === p.id)
+          .forEach((c) => {
+            usado[c.productoId] =
+              (usado[c.productoId] ?? 0) + c.cantidad * cant;
+          });
+      } else {
+        usado[p.id] = (usado[p.id] ?? 0) + cant;
+      }
     }
   }
   const restante = (id) => (porId[id]?.stock ?? 0) - (usado[id] ?? 0);
@@ -56,28 +84,41 @@ export default function Vender() {
     );
   }
 
-  const total = Object.entries(carrito).reduce(
-    (suma, [id, cant]) => suma + porId[id].precio * cant,
-    0,
-  );
+  const totalDe = (ped) =>
+    Object.entries(ped.items).reduce(
+      (suma, [id, cant]) => suma + (porId[id]?.precio ?? 0) * cant,
+      0,
+    );
+  const total = activo ? totalDe(activo) : 0;
 
-  const agregar = (id) =>
-    setCarrito({ ...carrito, [id]: (carrito[id] ?? 0) + 1 });
-  const quitar = (id) => {
-    const nuevo = { ...carrito, [id]: carrito[id] - 1 };
-    if (nuevo[id] === 0) delete nuevo[id];
-    setCarrito(nuevo);
-  };
+  async function agregar(productoId) {
+    const pedidoId = activo?.id ?? (await crearPedido());
+    elegir(pedidoId);
+    await cambiarCantidad(pedidoId, productoId, 1);
+  }
+  const quitar = (productoId) => cambiarCantidad(activo.id, productoId, -1);
+
+  async function nuevoPedido() {
+    elegir(await crearPedido());
+    setError("");
+  }
+
+  async function cancelarPedido() {
+    if (
+      items.length > 0 &&
+      !window.confirm(`¿Cancelar el Pedido ${activo.numero}? Se borra lo anotado.`)
+    )
+      return;
+    await descartarPedido(activo.id);
+    elegir(null);
+    setError("");
+  }
 
   async function cobrar(metodo) {
-    const lineas = Object.entries(carrito).map(([id, cantidad]) => ({
-      productoId: Number(id),
-      cantidad,
-    }));
     await proteger(async () => {
       try {
-        await registrarVenta(lineas, metodo);
-        setCarrito({});
+        await cobrarPedido(activo.id, metodo);
+        elegir(null);
         setError("");
       } catch (e) {
         setError(e.message);
@@ -85,17 +126,36 @@ export default function Vender() {
     });
   }
 
-  const pesos = (n) => `$${n.toLocaleString("es-CO")}`;
-
-  const lineas = Object.entries(carrito);
-
   return (
     <div>
       <h2>Vender</h2>
+
+      {pedidos.length > 0 && (
+        <div className="pedidos-fila">
+          {pedidos.map((ped) => (
+            <button
+              key={ped.id}
+              className="pedido-chip"
+              aria-pressed={ped.id === activo.id}
+              onClick={() => {
+                elegir(ped.id);
+                setError("");
+              }}
+            >
+              <b>Pedido {ped.numero}</b>
+              <small>{pesos(totalDe(ped))}</small>
+            </button>
+          ))}
+          <button className="pedido-nuevo" onClick={nuevoPedido}>
+            + Nuevo pedido
+          </button>
+        </div>
+      )}
+
       <div className="tiles">
         {productos.map((p) => {
           const quedan = disponible(p);
-          const cant = carrito[p.id] ?? 0;
+          const cant = activo?.items[p.id] ?? 0;
           return (
             <button
               key={p.id}
@@ -128,12 +188,23 @@ export default function Vender() {
         })}
       </div>
 
-      <h3>Pedido</h3>
-      {lineas.length === 0 ? (
+      <div className="titulo-fila">
+        <h3>{activo ? `Pedido ${activo.numero}` : "Pedido"}</h3>
+        {activo && (
+          <button
+            className="peligro pequeno"
+            onClick={cancelarPedido}
+            disabled={cobrando}
+          >
+            Cancelar pedido
+          </button>
+        )}
+      </div>
+      {items.length === 0 ? (
         <p className="vacio">Toca un producto para empezar.</p>
       ) : (
         <ul className="lista pedido">
-          {lineas.map(([id, cant]) => (
+          {items.map(([id, cant]) => (
             <li key={id}>
               <span className="linea">
                 <strong>{porId[id].nombre}</strong>
@@ -170,7 +241,7 @@ export default function Vender() {
       {total > 0 && (
         <div className="cobro">
           <div className="total">
-            <span>Total</span>
+            <span>Total Pedido {activo.numero}</span>
             <strong>{pesos(total)}</strong>
           </div>
           <div className="cobro-botones">

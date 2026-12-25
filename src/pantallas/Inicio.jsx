@@ -50,6 +50,8 @@ export default function Inicio({ irA }) {
       .sort((a, b) => (a.stock ?? 0) - (b.stock ?? 0));
   }, []);
 
+  const pendientes = useLiveQuery(() => db.pedidos.count(), []);
+
   const pct =
     ventas && ventas.ayer > 0
       ? Math.round(((ventas.total - ventas.ayer) / ventas.ayer) * 100)
@@ -84,6 +86,17 @@ export default function Inicio({ irA }) {
             </span>
             <span>Ganancia neta {dinero(ventas.neta)}</span>
           </span>
+        </button>
+      )}
+
+      {pendientes > 0 && (
+        <button className="aviso-pedidos" onClick={() => irA("vender")}>
+          <span>
+            {pendientes === 1
+              ? "Tienes 1 pedido sin cobrar"
+              : `Tienes ${pendientes} pedidos sin cobrar`}
+          </span>
+          <span className="enlace-texto">Ver ›</span>
         </button>
       )}
 

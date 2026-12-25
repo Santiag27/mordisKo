@@ -531,6 +531,61 @@ td {
   color: var(--cafe);
 }
 
+/* ---------- Pedidos pendientes ---------- */
+.pedidos-fila {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px 14px;
+  padding: 2px 16px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pedidos-fila::-webkit-scrollbar {
+  display: none;
+}
+.pedido-chip,
+.pedido-nuevo {
+  display: grid;
+  flex: none;
+  gap: 0;
+  min-height: 52px;
+  padding: 6px 16px;
+  border-radius: 14px;
+  text-align: left;
+  white-space: nowrap;
+}
+.pedido-chip small {
+  font-variant-numeric: tabular-nums;
+}
+.pedido-chip[aria-pressed="true"] {
+  border-color: var(--cafe);
+  background: var(--cafe);
+  color: var(--sobre-cafe);
+}
+.pedido-chip[aria-pressed="true"] small {
+  color: var(--sobre-cafe-2);
+}
+.pedido-nuevo {
+  align-content: center;
+  border-style: dashed;
+  background: none;
+  color: var(--marca-texto);
+}
+.aviso-pedidos {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 12px;
+  border-color: var(--marca);
+  border-radius: 14px;
+  background: var(--aviso-fondo);
+  color: var(--aviso-texto);
+}
+.enlace-texto {
+  font-weight: 700;
+}
+
 /* ---------- Ventas (hoy y reporte del día) ---------- */
 .venta {
   display: grid;

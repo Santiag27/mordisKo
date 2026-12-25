@@ -73,8 +73,10 @@ export async function importarRespaldo(archivo) {
 
   await db.transaction(
     "rw",
-    [...TABLAS, ...OPCIONALES].map((t) => db[t]),
+    [...TABLAS, ...OPCIONALES].map((t) => db[t]).concat(db.pedidos),
     async () => {
+      // Los pedidos pendientes apuntan a productos que ya no existirán
+      await db.pedidos.clear();
       for (const t of TABLAS) {
         await db[t].clear();
         await db[t].bulkAdd(respaldo.datos[t]);

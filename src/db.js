@@ -41,3 +41,8 @@ db.version(3).stores({
 db.version(4).stores({
   bases: "fecha",
 });
+
+// Versión 5: pedidos pendientes de cobro (se guardan para que no se pierdan)
+db.version(5).stores({
+  pedidos: "++id",
+});
