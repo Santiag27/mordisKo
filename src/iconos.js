@@ -7,6 +7,7 @@ export const ICONOS = {
   reportes: "M5 20V10M12 20V4M19 20v-7",
   salario:
     "M3 7h15a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zM3 7l2-3h11M16 14h2",
+  salidas: "M7 17L17 7M9 7h8v8",
   respaldo: "M12 3v12M7 11l5 5 5-5M4 20h16",
   mas: "M4 7h16M4 12h16M4 17h16",
   alerta: "M12 4l9 16H3L12 4zM12 10v4M12 17h.01",

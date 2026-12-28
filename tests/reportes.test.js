@@ -164,3 +164,37 @@ test("Base de caja: por día, se corrige, 0 la borra y suma en rango", async () 
   await guardarBase("2026-03-11", 0);
   assert.equal(await baseEnRango("2026-03-10", "2026-03-12"), 120000);
 });
+
+import { dineroDisponible, registrarSalida, anularSalida } from "../src/salidas.js";
+
+test("Salidas: disponible = todo lo vendido menos lo retirado; anuladas no cuentan", async () => {
+  const cat = await crearCatalogo();
+  await llenar(cat, 50);
+  const v1 = await registrarVenta([{ productoId: cat.empanada, cantidad: 2 }], "efectivo");
+  await registrarVenta([{ productoId: cat.papas, cantidad: 1 }], "transferencia");
+  const generado = 2 * PRECIOS.empanada + PRECIOS.papas;
+  assert.deepEqual(await dineroDisponible(), { generado, retirado: 0, disponible: generado });
+
+  const s1 = await registrarSalida(2500, "Insumos");
+  await registrarSalida(1000, "  Transporte ");
+  assert.equal((await dineroDisponible()).disponible, generado - 3500);
+  assert.equal((await db.salidas.toArray())[1].motivo, "Transporte");
+
+  await anularSalida(s1);
+  assert.equal((await dineroDisponible()).disponible, generado - 1000);
+  assert.equal(await db.salidas.count(), 2); // la anulada sigue en el registro
+
+  await anularVenta(v1); // una venta anulada deja de contar como generada
+  assert.equal((await dineroDisponible()).generado, PRECIOS.papas);
+
+  // las salidas no cambian los reportes ni la ganancia
+  assert.equal((await reporteRango(fechaHoy(), fechaHoy())).total, PRECIOS.papas);
+});
+
+test("Salidas: valida monto y motivo", async () => {
+  await assert.rejects(() => registrarSalida(0, "x"), /monto/);
+  await assert.rejects(() => registrarSalida(-5, "x"), /monto/);
+  await assert.rejects(() => registrarSalida(10.5, "x"), /monto/);
+  await assert.rejects(() => registrarSalida(1000, "   "), /para qué/);
+  assert.equal(await db.salidas.count(), 0);
+});

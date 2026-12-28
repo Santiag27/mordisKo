@@ -4,6 +4,7 @@ import { ICONOS } from "../iconos";
 const OPCIONES = [
   ["productos", "Productos", "Crea y edita lo que vendes"],
   ["salario", "Salario", "Salario diario de los empleados"],
+  ["salidas", "Salidas", "Dinero que sacas y para qué"],
   ["respaldo", "Respaldo", "Descarga o restaura tus datos"],
 ];
 

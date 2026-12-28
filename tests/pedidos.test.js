@@ -90,3 +90,25 @@ test("Un pedido vacío no se puede cobrar", async () => {
   await assert.rejects(() => cobrarPedido(p, "efectivo"), /vacío/);
   assert.equal((await listaPedidos()).length, 1);
 });
+
+import { grupoDe } from "../src/config.js";
+import { guardarProducto } from "../src/productos.js";
+
+test("Grupos: los combos van en Combos, y sin grupo conocido va en Otros", () => {
+  assert.equal(grupoDe({ esCombo: 1, grupo: "Bebidas" }), "Combos");
+  assert.equal(grupoDe({ esCombo: 0, grupo: "Bebidas" }), "Bebidas");
+  assert.equal(grupoDe({ esCombo: 0 }), "Otros");
+  assert.equal(grupoDe({ esCombo: 0, grupo: "Inventado" }), "Otros");
+  assert.equal(grupoDe({ esCombo: 0, grupo: "Combos" }), "Otros");
+});
+
+test("El grupo se guarda con el producto y no toca el stock ni el resto", async () => {
+  await guardarProducto({ nombre: "Gaseosa", precio: 3500, activo: 1, esCombo: 0, grupo: "Bebidas" });
+  const g = (await db.productos.toArray())[0];
+  assert.equal(g.grupo, "Bebidas");
+  await guardarProducto({ id: g.id, nombre: "Gaseosa", precio: 4000, activo: 1, esCombo: 0, grupo: "Adicionales" });
+  const g2 = await db.productos.get(g.id);
+  assert.equal(g2.grupo, "Adicionales");
+  assert.equal(g2.precio, 4000);
+  assert.equal(g2.stock, 0);
+});

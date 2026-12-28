@@ -46,3 +46,8 @@ db.version(4).stores({
 db.version(5).stores({
   pedidos: "++id",
 });
+
+// Versión 6: salidas de dinero (retiros con su motivo)
+db.version(6).stores({
+  salidas: "++id, fecha",
+});

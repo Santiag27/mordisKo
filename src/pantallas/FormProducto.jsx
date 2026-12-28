@@ -2,11 +2,15 @@ import { useState, useEffect } from "react";
 import { db } from "../db";
 import { guardarProducto } from "../productos";
 import { useProteger } from "../useProteger";
+import { GRUPOS_ELEGIBLES, GRUPO_COMBOS } from "../config";
 
 export default function FormProducto({ producto, simples, onCerrar }) {
   const [nombre, setNombre] = useState(producto.nombre ?? "");
   const [precio, setPrecio] = useState(producto.precio ?? "");
   const [esCombo, setEsCombo] = useState(producto.esCombo === 1);
+  const [grupo, setGrupo] = useState(
+    GRUPOS_ELEGIBLES.includes(producto.grupo) ? producto.grupo : "",
+  );
   const [componentes, setComponentes] = useState([]);
   const [error, setError] = useState("");
   const [proteger, guardando] = useProteger();
@@ -45,6 +49,7 @@ export default function FormProducto({ producto, simples, onCerrar }) {
   async function guardar() {
     if (!nombre.trim()) return setError("Escribe un nombre");
     if (!(Number(precio) > 0)) return setError("El precio debe ser mayor a 0");
+    if (!esCombo && !grupo) return setError("Elige un grupo");
     if (esCombo && componentes.length === 0)
       return setError("El combo necesita al menos un producto");
 
@@ -57,6 +62,7 @@ export default function FormProducto({ producto, simples, onCerrar }) {
           precio: Number(precio),
           activo: producto.activo ?? 1,
           esCombo: esCombo ? 1 : 0,
+          grupo: esCombo ? GRUPO_COMBOS : grupo,
         },
         componentes,
       );
@@ -83,6 +89,20 @@ export default function FormProducto({ producto, simples, onCerrar }) {
         />
       </label>
 
+      {!esCombo && (
+        <label>
+          Grupo
+          <select value={grupo} onChange={(e) => setGrupo(e.target.value)}>
+            <option value="">Elige un grupo…</option>
+            {GRUPOS_ELEGIBLES.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
       <label className="casilla">
         <input
           type="checkbox"
@@ -91,6 +111,9 @@ export default function FormProducto({ producto, simples, onCerrar }) {
         />
         Es un combo
       </label>
+      {esCombo && (
+        <p className="nota">Los combos van siempre en el grupo "Combos".</p>
+      )}
 
       {esCombo && (
         <div className="bloque">

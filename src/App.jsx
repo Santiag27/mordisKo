@@ -4,6 +4,7 @@ import Productos from "./pantallas/Productos";
 import Reportes from "./pantallas/Reportes";
 import Inventario from "./pantallas/Inventario";
 import Salario from "./pantallas/Salario";
+import Salidas from "./pantallas/Salidas";
 import Respaldo from "./pantallas/Respaldo";
 import Inicio from "./pantallas/Inicio";
 import Mas from "./pantallas/Mas";
@@ -18,6 +19,7 @@ const PANTALLAS = {
   mas: Mas,
   productos: Productos,
   salario: Salario,
+  salidas: Salidas,
   respaldo: Respaldo,
 };
 
@@ -31,7 +33,12 @@ const MENU = [
 ];
 
 // Las secciones que viven dentro de "Más" iluminan ese botón
-const BOTON_DE = { productos: "mas", salario: "mas", respaldo: "mas" };
+const BOTON_DE = {
+  productos: "mas",
+  salario: "mas",
+  salidas: "mas",
+  respaldo: "mas",
+};
 
 function Logo() {
   return (

@@ -532,7 +532,8 @@ td {
 }
 
 /* ---------- Pedidos pendientes ---------- */
-.pedidos-fila {
+.pedidos-fila,
+.grupos-fila {
   display: flex;
   gap: 8px;
   margin: 0 -16px 14px;
@@ -540,7 +541,8 @@ td {
   overflow-x: auto;
   scrollbar-width: none;
 }
-.pedidos-fila::-webkit-scrollbar {
+.pedidos-fila::-webkit-scrollbar,
+.grupos-fila::-webkit-scrollbar {
   display: none;
 }
 .pedido-chip,
@@ -564,6 +566,32 @@ td {
 }
 .pedido-chip[aria-pressed="true"] small {
   color: var(--sobre-cafe-2);
+}
+.grupo-chip {
+  flex: none;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.grupo-chip[aria-pressed="true"] {
+  border-color: var(--marca);
+  background: var(--marca);
+  color: var(--cafe);
+  font-weight: 750;
+}
+.grupo-n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--cafe);
+  color: var(--sobre-cafe);
+  font-size: 0.8125rem;
+  font-weight: 800;
 }
 .pedido-nuevo {
   align-content: center;
@@ -817,7 +845,8 @@ td {
   max-width: 360px;
   margin: 8vh auto 0;
 }
-.salario-actual {
+.salario-actual,
+.disponible {
   margin: 0 0 14px;
   padding: 16px 18px;
   border-radius: 20px;
@@ -825,16 +854,43 @@ td {
   box-shadow: var(--sombra);
   color: var(--sobre-cafe-2);
 }
-.salario-actual small {
+.salario-actual small,
+.disponible small {
   color: var(--sobre-cafe-2);
 }
-.salario-actual strong {
+.salario-actual strong,
+.disponible strong {
   display: block;
   color: var(--sobre-cafe);
   font-size: 2.25rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
+}
+.disponible.negativo strong {
+  color: #ff9b8a;
+}
+.salida {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.salida .importe {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.salida.anulada {
+  opacity: 0.55;
+}
+.salida.anulada .motivo-texto,
+.salida.anulada .monto-texto {
+  text-decoration: line-through;
+}
+.atajo:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 .bloque {
   padding: 14px;

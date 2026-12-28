@@ -15,6 +15,7 @@ const ATAJOS = [
   ["productos", "Productos"],
   ["reportes", "Reportes"],
   ["salario", "Salario"],
+  ["salidas", "Salidas"],
   ["respaldo", "Respaldo"],
 ];
 

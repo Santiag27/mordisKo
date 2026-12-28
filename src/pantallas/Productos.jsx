@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db";
 import { eliminarProducto, cambiarActivo } from "../productos";
 import { useProteger } from "../useProteger";
+import { grupoDe, SIN_GRUPO } from "../config";
 import FormProducto from "./FormProducto";
 
 export default function Productos() {
@@ -64,7 +65,9 @@ export default function Productos() {
               <div className={`fila-item${p.activo ? "" : " inactivo"}`}>
                 <span>
                   <strong>{p.nombre}</strong>{" "}
-                  {p.esCombo ? <span className="chip">combo</span> : null}{" "}
+                  <span className={grupoDe(p) === SIN_GRUPO ? "chip alerta" : "chip"}>
+                    {grupoDe(p) === SIN_GRUPO ? "Sin grupo" : grupoDe(p)}
+                  </span>{" "}
                   {!p.activo && <span className="chip">inactivo</span>}
                 </span>
                 <strong>${p.precio.toLocaleString("es-CO")}</strong>

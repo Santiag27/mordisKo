@@ -9,7 +9,7 @@ const TABLAS = [
   "itemsVenta",
 ];
 // Opcionales: un respaldo viejo sin estas tablas sigue siendo válido
-const OPCIONALES = ["salarios", "bases"];
+const OPCIONALES = ["salarios", "bases", "salidas"];
 const VERSION = 2;
 
 export async function descargarRespaldo() {

@@ -9,9 +9,11 @@ import {
   cobrarPedido,
 } from "../pedidos";
 import { useProteger } from "../useProteger";
+import { GRUPOS, SIN_GRUPO, grupoDe } from "../config";
 import VentasHoy from "./VentasHoy";
 
 const LLAVE_ACTIVO = "pedidoActivo";
+const LLAVE_GRUPO = "grupoVender";
 const pesos = (n) => `$${n.toLocaleString("es-CO")}`;
 
 export default function Vender() {
@@ -25,6 +27,15 @@ export default function Vender() {
     setActivoId(id);
     if (id) localStorage.setItem(LLAVE_ACTIVO, String(id));
     else localStorage.removeItem(LLAVE_ACTIVO);
+  };
+
+  // El grupo que se está viendo; también se recuerda al cambiar de sección
+  const [grupoSel, setGrupoSel] = useState(
+    () => localStorage.getItem(LLAVE_GRUPO) || "Todos",
+  );
+  const elegirGrupo = (g) => {
+    setGrupoSel(g);
+    localStorage.setItem(LLAVE_GRUPO, g);
   };
 
   const datos = useLiveQuery(async () => ({
@@ -47,6 +58,19 @@ export default function Vender() {
         No hay productos. Créalos en la pestaña "Productos".
       </p>
     );
+
+  // Botones de grupo: solo los que tienen productos, en el orden de config.js
+  const grupos = [
+    "Todos",
+    ...[...GRUPOS, SIN_GRUPO].filter((g) =>
+      productos.some((p) => grupoDe(p) === g),
+    ),
+  ];
+  const grupoActivo = grupos.includes(grupoSel) ? grupoSel : "Todos";
+  const visibles =
+    grupoActivo === "Todos"
+      ? productos
+      : productos.filter((p) => grupoDe(p) === grupoActivo);
 
   // El pedido activo: el elegido, o si ya no existe, el más antiguo que siga abierto
   const activo = pedidos.find((p) => p.id === activoId) ?? pedidos[0] ?? null;
@@ -73,6 +97,13 @@ export default function Vender() {
     }
   }
   const restante = (id) => (porId[id]?.stock ?? 0) - (usado[id] ?? 0);
+
+  // Unidades del pedido activo que hay en cada grupo (para el numerito del botón)
+  const enGrupo = (g) =>
+    items.reduce(
+      (suma, [id, cant]) => (grupoDe(porId[id]) === g ? suma + cant : suma),
+      0,
+    );
 
   // Cuántas unidades más se pueden agregar de este producto
   function disponible(p) {
@@ -152,8 +183,25 @@ export default function Vender() {
         </div>
       )}
 
+      <div className="grupos-fila">
+        {grupos.map((g) => {
+          const n = g === "Todos" ? 0 : enGrupo(g);
+          return (
+            <button
+              key={g}
+              className="grupo-chip"
+              aria-pressed={g === grupoActivo}
+              onClick={() => elegirGrupo(g)}
+            >
+              {g}
+              {n > 0 && <span className="grupo-n">{n}</span>}
+            </button>
+          );
+        })}
+      </div>
+
       <div className="tiles">
-        {productos.map((p) => {
+        {visibles.map((p) => {
           const quedan = disponible(p);
           const cant = activo?.items[p.id] ?? 0;
           return (
